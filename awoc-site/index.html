@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABES Winter of Code 2027</title>
+<meta name="description" content="ABES Winter of Code 2027 — a 30-day online open-source program, 1–28 February 2027. Register on Unstop, ship pull requests, climb the leaderboard, get weekly mentorship.">
+<meta property="og:title" content="ABES Winter of Code 2027">
+<meta property="og:description" content="Log off from college. Log in to open source. 1–28 Feb 2027, fully online.">
+<meta name="theme-color" content="#071029">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- One fixed scene behind the whole page. Each section below tells it where the
+     computer should stand (data-x, data-scale) and which channel its screen shows (data-screen). -->
+<canvas class="scene" id="scene" aria-hidden="true"></canvas>
+<div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+<div class="clock" id="clock" aria-hidden="true"><i id="clockIcon"></i><span id="clockTime">04:00</span></div>
+
+<!-- ============ NAV ============ -->
+<header class="nav" id="nav">
+  <a class="logo" href="#top" aria-label="AWoC 2027 home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 3.2v8.3"/><path d="M6.6 6.4a8 8 0 1 0 10.8 0"/></svg>awoc<span class="yr">’27</span>
+  </a>
+  <nav class="links" aria-label="Sections">
+    <a href="#about">About</a>
+    <a href="#tracks">Tracks</a>
+    <a href="#scoring">Scoring</a>
+    <a href="#mentorship">Mentorship</a>
+    <a href="#timeline">Timeline</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <a class="btn btn-sm js-register" href="#">Register</a>
+  <button class="menu" id="menuBtn" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero stage" id="top" data-x=".72" data-scale=".46" data-ms=".2" data-screen="term">
+  <div class="hero-copy">
+    <p class="kicker">1 – 28 February 2027 · fully online</p>
+    <h1><span class="line">ABES Winter</span> <span class="line">of Code</span></h1>
+    <p class="lede">Log off from college. Log in to open source. Thirty days of real pull requests, weekly mentors and a live leaderboard.</p>
+    <div class="cta-row">
+      <a class="btn js-register" href="#">Register on Unstop</a>
+      <a class="btn btn-ghost" href="#how">How it works</a>
+    </div>
+    <p class="status" id="regStatus">Registrations open 12 Dec 2026</p>
+  </div>
+  <a class="scroll-cue" href="#about" aria-label="Scroll to About"><span></span></a>
+</section>
+
+<main>
+
+<!-- ============ ABOUT ============ -->
+<section class="band stage left" id="about" data-x=".78" data-scale=".36" data-screen="cal">
+  <div class="panel">
+    <h2>A month of open source, while college is off</h2>
+    <p>ABES Winter of Code is a 30-day open-source contribution program for college students. Register, link your GitHub, pick real issues, open pull requests and climb a tracked leaderboard. Mentors meet you twice a week, and a mini hackathon keeps the energy up halfway through.</p>
+    <p class="muted">It follows the model of GirlScript Summer of Code and Social Winter of Code, squeezed into one focused month.</p>
+    <dl class="stats">
+      <div><dt>Days of coding</dt><dd data-count="30">30</dd></div>
+      <div><dt>Tracks</dt><dd data-count="2">2</dd></div>
+      <div><dt>Mentor sessions</dt><dd data-count="8">8</dd></div>
+      <div><dt>Mini hackathon</dt><dd data-count="1">1</dd></div>
+    </dl>
+    <div class="countdown" aria-live="polite">
+      <p class="cd-label" id="cdLabel">Coding starts in</p>
+      <div class="cd" id="countdown">
+        <div><b data-u="d">--</b><span>days</span></div>
+        <div><b data-u="h">--</b><span>hours</span></div>
+        <div><b data-u="m">--</b><span>minutes</span></div>
+        <div><b data-u="s">--</b><span>seconds</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TRACKS ============ -->
+<section class="band stage right" id="tracks" data-x=".22" data-scale=".32" data-screen="tracks">
+  <div class="panel">
+    <h2>Two tracks, two leaderboards</h2>
+    <p class="sub">Pick the one that fits you. Each track has its own leaderboard, because the scoring is too different to rank together fairly.</p>
+    <div class="cards">
+      <article class="card">
+        <p class="tag">Track A</p>
+        <h3>Sponsor &amp; Campus</h3>
+        <p>Problem statements from our sponsors, plus the coding club’s own in-house projects, so there are always issues to pick up. Issues are labelled Easy or Hard and tracked on our board.</p>
+        <ul class="ticks">
+          <li>Curated issues on tracked repos</li>
+          <li>Merged PRs are picked up automatically</li>
+          <li>A great first step if you’ve never contributed</li>
+        </ul>
+      </article>
+      <article class="card">
+        <p class="tag">Track B</p>
+        <h3>GSoC</h3>
+        <p>Contribute to any organisation on Google’s official GSoC organisation lists for 2024, 2025 or 2026. You choose the org. We’ll share an optional starter list of 15–20 beginner-friendly orgs.</p>
+        <ul class="ticks">
+          <li>Any eligible GSoC org, no fixed shortlist</li>
+          <li>Submit your merged PR link; we check it on GitHub</li>
+          <li>Points scale with org size and PR depth</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOW IT WORKS ============ -->
+<section class="band stage left" id="how" data-x=".78" data-scale=".34" data-screen="pipe">
+  <div class="panel">
+    <h2>How a pull request becomes points</h2>
+    <ol class="steps">
+      <li><b>Register</b><span>Sign up on Unstop and link your GitHub username.</span></li>
+      <li><b>Pick an issue</b><span>From the Track A board, or any eligible GSoC org for Track B.</span></li>
+      <li><b>Open a PR</b><span>Do the work, follow the project’s guidelines, get it merged.</span></li>
+      <li><b>Mentor check</b><span>Every merge is reviewed by a mentor in the weekly session, which also keeps things fair.</span></li>
+      <li><b>Leaderboard</b><span>Standings update after each review pass.</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ SCORING ============ -->
+<section class="band stage right" id="scoring" data-x=".22" data-scale=".4" data-screen="score">
+  <div class="panel">
+    <h2>Scoring</h2>
+    <p class="sub">Track B points depend on the org’s GitHub stars when you contribute, and the PR level a mentor assigns at review.</p>
+    <div class="scroll">
+      <table class="matrix" id="matrix">
+        <thead>
+          <tr><th scope="col">Org size</th><th scope="col">PR L1 · Minor</th><th scope="col">PR L2 · Standard</th><th scope="col">PR L3 · Substantial</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">L1 · under 2,000 ★</th><td>5</td><td>10</td><td>18</td></tr>
+          <tr><th scope="row">L2 · 2,000 – 15,000 ★</th><td>8</td><td>15</td><td>25</td></tr>
+          <tr><th scope="row">L3 · 15,000+ ★</th><td>12</td><td>22</td><td>35</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <form class="calc" id="calc" aria-label="Track B points calculator">
+      <div class="calc-in">
+        <label for="stars">Org’s GitHub stars</label>
+        <input id="stars" type="number" min="0" step="100" value="5000" inputmode="numeric">
+        <fieldset>
+          <legend>PR level</legend>
+          <label class="pill"><input type="radio" name="lvl" value="0"> Minor</label>
+          <label class="pill"><input type="radio" name="lvl" value="1" checked> Standard</label>
+          <label class="pill"><input type="radio" name="lvl" value="2"> Substantial</label>
+        </fieldset>
+      </div>
+      <p class="result"><b id="pts">15</b> points <span id="ptsNote">Org L2 · PR L2</span></p>
+    </form>
+    <div class="rules">
+      <div><h4>PR levels</h4><p><b>L1</b> docs, typos, config; under 10 lines of logic. <b>L2</b> a real bug fix or small feature, roughly under 100 lines. <b>L3</b> multi-file, non-trivial, 100+ lines.</p></div>
+      <div><h4>Track A</h4><p>Simpler, since we control the issues: <b>Easy = 4</b>, <b>Hard = 8</b> points.</p></div>
+      <div><h4>Closed PRs</h4><p>Score <b>0</b>: it isn’t your fault if a maintainer never replies. Duplicate, plagiarised or low-effort PRs flagged by a mentor score <b>−5</b>.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MENTORSHIP ============ -->
+<section class="band stage left" id="mentorship" data-x=".78" data-scale=".34" data-screen="call">
+  <div class="panel">
+    <h2>Two mentor sessions, every week</h2>
+    <p class="sub">An external guest each week, and an internal session where mentors review PRs live. Before Day 1 there’s a Git &amp; GitHub basics workshop for first-time contributors.</p>
+    <div class="weeks">
+      <article><p class="wk">Week 1</p><h4>Kickoff: what GSoC and open source are, and how to actually start</h4><p>Live PR and issue walkthrough, Track A vs B explained, doubt-clearing.</p></article>
+      <article><p class="wk">Week 2</p><h4>Live PR and proposal teardown: what a reviewer looks for</h4><p>Mentor-run PR review and verification.</p></article>
+      <article><p class="wk">Week 3</p><h4>AMA with LFX mentors and mentees</h4><p>PR review and verification; midpoint standings published.</p></article>
+      <article><p class="wk">Week 4</p><h4>Life after GSoC: internships, jobs and what it opened up</h4><p>Closing-week review and final PR deadline support.</p></article>
+    </div>
+    <p class="legend"><span><i class="dot a"></i>Session A · external guest (GSoC mentor, maintainer or mentee)</span><span><i class="dot b"></i>Session B · internal team session</span></p>
+  </div>
+</section>
+
+<!-- ============ HACKATHON ============ -->
+<section class="band stage right" id="hackathon" data-x=".22" data-scale=".44" data-screen="timer">
+  <div class="panel">
+    <p class="kicker">15 – 16 February</p>
+    <h2>Mid-program mini hackathon</h2>
+    <p>A 3-hour online showcase at the halfway mark. Pitch and demo a project or idea you’ve built during the program. It isn’t a separate competition, just a moment to show your work and keep the momentum going.</p>
+    <ul class="facts">
+      <li><b>3</b><span>hours, online</span></li>
+      <li><b>1</b><span>pitch and live demo</span></li>
+      <li><b>∞</b><span>things you built this month</span></li>
+    </ul>
+    <p class="muted">Sponsor problem statements and APIs will be announced here.</p>
+  </div>
+</section>
+
+<!-- ============ TIMELINE ============ -->
+<section class="band stage left" id="timeline" data-x=".78" data-scale=".34" data-screen="prog">
+  <div class="panel">
+    <h2>Timeline</h2>
+    <ol class="tl" id="tl"></ol>
+  </div>
+</section>
+
+<!-- ============ SPONSORS ============ -->
+<section class="band stage right" id="sponsors" data-x=".22" data-scale=".32" data-screen="bars">
+  <div class="panel">
+    <h2>Partners</h2>
+    <p>Registration runs on <b>Unstop</b>, our community and registration partner for this edition.</p>
+    <p>We’re looking for sponsors to back the prize pool and Track A. Cash, API credits, cloud credits and swag all help. Sponsors can brand and judge Track A and set the mini hackathon’s problem statement.</p>
+    <div class="slots" aria-label="Sponsor slots">
+      <div class="slot partner">Unstop<span>Registration partner</span></div>
+      <div class="slot">Your logo here<span>Title sponsor</span></div>
+      <div class="slot">Your logo here<span>Track A sponsor</span></div>
+      <div class="slot">Your logo here<span>In-kind partner</span></div>
+    </div>
+    <a class="btn btn-ghost" id="sponsorBtn" href="#">Become a sponsor</a>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="band stage left" id="faq" data-x=".78" data-scale=".36" data-screen="ask">
+  <div class="panel">
+    <h2>Questions</h2>
+    <details><summary>Who can take part?</summary><p>College students who want to start, or keep going, with open source. First-timers are welcome: the Git &amp; GitHub workshop before Day 1 is built for you.</p></details>
+    <details><summary>How do I register?</summary><p>On Unstop, from 12 Dec 2026 to 31 Jan 2027. Link your GitHub username when you sign up so your PRs can be tracked.</p></details>
+    <details><summary>Is it online?</summary><p>Yes, all of it: issues, PR reviews, mentor sessions and the mini hackathon. We run it in February while college is off.</p></details>
+    <details><summary>Which orgs count for Track B?</summary><p>Any organisation on Google’s official published GSoC organisation lists for 2024, 2025 or 2026. If an org isn’t on those lists, contributions to it don’t count.</p></details>
+    <details><summary>Can I do both tracks?</summary><p>Track allocation happens during onboarding (25–31 Jan). The two leaderboards are kept separate.</p></details>
+    <details><summary>What if my PR gets closed without a review?</summary><p>A closed PR scores 0, not negative. Only PRs a mentor flags as duplicate, plagiarised or low-effort score −5.</p></details>
+    <details><summary>When do I get my points?</summary><p>After a mentor verifies the merge in the weekly review session. The leaderboard updates after each review pass.</p></details>
+    <details><summary>What do I get at the end?</summary><p>Certificates for participants, and prizes for the top of each leaderboard. Results are announced around 14 March 2027.</p></details>
+    <details><summary>Where does everything happen?</summary><p>On our Discord server: announcements, per-track channels, a PR review helpdesk, mentor AMAs, an auto-posted leaderboard and support tickets. Invites go out during onboarding.</p></details>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ FOOTER (the original Offline footer) ============ -->
+<footer class="foot stage" data-x=".49" data-scale=".38" data-ms=".3" data-screen="power">
+  <div class="cols">
+    <div class="brand">
+      <a class="logo big" href="#top" aria-label="Back to top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 3.2v8.3"/><path d="M6.6 6.4a8 8 0 1 0 10.8 0"/></svg>awoc<span class="yr">’27</span>
+      </a>
+      <p class="tag-line">Everything you need to know before you finally log in</p>
+      <p class="copy">© 2026 ABES Winter of Code. All rights reserved.</p>
+    </div>
+    <nav aria-label="Program"><h3>Program</h3><ul>
+      <li><a href="#tracks">Tracks</a></li><li><a href="#scoring">Scoring</a></li><li><a href="#timeline">Timeline</a></li><li><a href="#faq">FAQ</a></li></ul></nav>
+    <nav aria-label="Community"><h3>Community</h3><ul>
+      <li><a class="js-register" href="#">Register</a></li><li><a class="js-discord" href="#">Discord</a></li><li><a href="#faq">Code of Conduct</a></li><li><a class="js-sponsor" href="#">Sponsor us</a></li></ul></nav>
+    <nav aria-label="Social media"><h3>Social Media</h3><ul>
+      <li><a data-social="linkedin" href="#">LinkedIn</a></li><li><a data-social="instagram" href="#">Instagram</a></li><li><a data-social="x" href="#">X</a></li><li><a data-social="github" href="#">GitHub</a></li></ul></nav>
+  </div>
+</footer>
+
+<script src="js/config.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
