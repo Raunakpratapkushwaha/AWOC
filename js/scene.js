@@ -52,10 +52,12 @@
     const im = new Image();
     im.onload = () => {
       img = im;
+      // the file may be larger than P.w x P.h (the hi-res copy); everything is laid out in P.w x P.h units
+      const k = im.width / P.w;
       // soft backdrop from a stretch of meadow left of the computer, so no ghost computer shows through
-      const cw = Math.min(im.width, Math.max(200, P.focus[0] - P.computerWidth * 1.2));
-      const s = document.createElement('canvas'); s.width = Math.round(cw / 12); s.height = Math.round(im.height / 12);
-      s.getContext('2d').drawImage(im, 0, 0, cw, im.height, 0, 0, s.width, s.height); soft = s;
+      const cw = Math.min(P.w, Math.max(200, P.focus[0] - P.computerWidth * 1.2));
+      const s = document.createElement('canvas'); s.width = Math.round(cw / 12); s.height = Math.round(P.h / 12);
+      s.getContext('2d').drawImage(im, 0, 0, cw * k, im.height, 0, 0, s.width, s.height); soft = s;
       // a copy whose top edge fades out, used when the photo doesn't reach the top (tall screens)
       const f = document.createElement('canvas'); f.width = im.width; f.height = im.height;
       const fc = f.getContext('2d'); fc.drawImage(im, 0, 0);
@@ -66,16 +68,20 @@
       fade(0, 0, im.width * .1, 0);                      // left
       fade(im.width, 0, im.width * .9, 0);               // right
       feather = f;
-      // a grayscale copy, laid over the photo to drain colour at dusk and night (cheaper than a live filter)
-      const gc = document.createElement('canvas'); gc.width = im.width; gc.height = im.height;
-      const gx = gc.getContext('2d'); gx.drawImage(im, 0, 0);
+      // a grayscale copy, laid over the photo to drain colour at dusk and night (cheaper than a live filter);
+      // kept at the base size, since it only shows in the dark
+      const gc = document.createElement('canvas'); gc.width = P.w; gc.height = P.h;
+      const gx = gc.getContext('2d'); gx.drawImage(im, 0, 0, P.w, P.h);
       try {
         const d = gx.getImageData(0, 0, gc.width, gc.height), a = d.data;
         for (let i = 0; i < a.length; i += 4) { const v = a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11; a[i] = a[i + 1] = a[i + 2] = v; }
         gx.putImageData(d, 0, 0); gray = gc;
       } catch (e) { gray = null; }   // e.g. opened from file:// in some browsers
     };
-    im.src = P.src;
+    // big or high-density screens get the hi-res copy; fall back to the base photo if it fails to load
+    const px = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);
+    im.onerror = () => { if (im.src.indexOf(P.src) < 0) im.src = P.src; };
+    im.src = P.hiSrc && px > 2200 ? P.hiSrc : P.src;
 
     function buildParticles() {
       seeds = [];
@@ -216,8 +222,8 @@
       ctx.translate(W / 2, H * .7); ctx.rotate(cam.roll); ctx.translate(-W / 2, -H * .7);
       ctx.translate(c.ox + drift, c.oy);
       ctx.scale(c.s, c.s);
-      ctx.drawImage(c.gap ? feather : img, 0, 0);
-      if (gray && grade.sat < 1) { ctx.globalAlpha = Math.min(1, (1 - grade.sat) * 1.3); ctx.drawImage(gray, 0, 0); ctx.globalAlpha = 1; }
+      ctx.drawImage(c.gap ? feather : img, 0, 0, P.w, P.h);
+      if (gray && grade.sat < 1) { ctx.globalAlpha = Math.min(1, (1 - grade.sat) * 1.3); ctx.drawImage(gray, 0, 0, P.w, P.h); ctx.globalAlpha = 1; }
 
       // colour grade (in photo space so it moves with the camera)
       ctx.globalCompositeOperation = 'multiply';

@@ -18,7 +18,8 @@ window.AWOC = {
   // To use a different photo, replace assets/meadow.jpg and update these numbers.
   photo: {
     src: "assets/meadow.jpg",
-    w: 2848, h: 852,
+    hiSrc: "assets/meadow@2x.jpg",     // 2x copy (5696 x 1704) for large / Retina screens
+    w: 2848, h: 852,                  // size of meadow.jpg; all numbers below are in these pixels
     screen: [1292, 385, 1608, 612],   // the computer's screen: left, top, right, bottom
     screenRadius: 12,
     focus: [1454, 555],               // centre of the computer
