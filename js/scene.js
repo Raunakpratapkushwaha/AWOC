@@ -81,7 +81,7 @@
     // big or high-density screens get the hi-res copy; fall back to the base photo if it fails to load
     const px = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);
     im.onerror = () => { if (im.src.indexOf(P.src) < 0) im.src = P.src; };
-    im.src = P.hiSrc && px > 2200 ? P.hiSrc : P.src;
+    im.src = P.hiSrc && px > 2200 && !matchMedia('(pointer: coarse)').matches ? P.hiSrc : P.src;
 
     function buildParticles() {
       seeds = [];
