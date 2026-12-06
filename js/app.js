@@ -40,8 +40,20 @@ export async function header() {
   if (!sb) { btn.textContent = 'Register'; btn.href = C.registerUrl; return null; }
   const { data: { session } } = await sb.auth.getSession();
   if (session) {
+    const next = localStorage.getItem('awoc-next');
+    if (next) { localStorage.removeItem('awoc-next'); if (next !== location.pathname) { location.replace(next); return new Promise(() => {}); } }
     btn.textContent = 'Sign out'; btn.href = '#';
-    btn.addEventListener('click', async e => { e.preventDefault(); await sb.auth.signOut(); location.href = '/'; });
-  } else { btn.textContent = 'Sign in'; btn.href = '/login'; }
+    btn.addEventListener('click', async e => { e.preventDefault(); localStorage.removeItem('awoc-staff'); await sb.auth.signOut(); location.href = '/'; });
+    // staff see an Admin link; the homepage reads the cached role to do the same
+    const { data: st } = await sb.from('staff').select('role').eq('user_id', session.user.id).maybeSingle();
+    if (st) {
+      localStorage.setItem('awoc-staff', st.role);
+      if (links && !$('a[href="/admin"]', links)) {
+        const a = document.createElement('a'); a.href = '/admin'; a.textContent = 'Admin';
+        if (location.pathname.startsWith('/admin')) a.setAttribute('aria-current', 'page');
+        links.append(a);
+      }
+    } else localStorage.removeItem('awoc-staff');
+  } else { localStorage.removeItem('awoc-staff'); btn.textContent = 'Sign in'; btn.href = '/login'; }
   return session;
 }
