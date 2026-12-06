@@ -46,7 +46,9 @@ The tracking system from the plan: GitHub sign-in, Unstop linking, Track A webho
    ```
    Each run frees expired `/assign` claims, catches missed Track A merges and checks 25 participants for unsubmitted Track B PRs. That covers 600 participants a day within GitHub's search limit.
 
-7. **Staff roles.** Every mentor and organiser signs in once at `/login?early` (the dry-run bypass before 25 Jan). Then fill in `supabase/seed/staff.sql` and run it.
+7. **Staff roles.** Invite each mentor or organiser by GitHub username, before or after they sign in; they get the role on their next sign-in at `/login#admin`:
+   `insert into staff_invites (login, role, name) values ('github-username', 'mentor', 'Name');`
+   (lower-case username; role `mentor`, `lead` or `organiser`). For someone who has already signed in, `supabase/seed/staff.sql` sets the role straight away.
 
 8. **Issues.** Label every Track A issue `easy` or `hard`. The bot ignores `/assign` on unlabelled issues.
 
