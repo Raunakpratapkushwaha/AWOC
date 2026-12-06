@@ -5,18 +5,20 @@
 //  4. refreshes the warning flags mentors see
 // Hourly batches of 25 cover 600 participants a day while staying under GitHub's search limit (30 a minute).
 import { admin, handler, HttpError, json, sleep } from "../_shared/util.ts";
-import { gh, ghApp } from "../_shared/github.ts";
+import { ghApp } from "../_shared/github.ts";
 import { gl } from "../_shared/gitlab.ts";
-import { inWindow, WINDOW, WINDOW_UTC } from "../_shared/rules.ts";
+import { inWindow, WINDOW } from "../_shared/rules.ts";
 import { recordTrackA } from "../_shared/tracka.ts";
+import { syncParticipantGitHub } from "../_shared/github_sync.ts";
+import { syncGoogleSheet } from "../_shared/sheets.ts";
 
-const BATCH = 25;
+const BATCH = 14; // 14 * 2 search requests + 4.1s sleep stays safely under GitHub's 30 search/min limit
 
 Deno.serve(handler(async (req) => {
   if (req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET") || !Deno.env.get("CRON_SECRET")) throw new HttpError(401, "Not allowed");
   const db = admin();
   const app = ghApp();
-  const out = { released: 0, trackA: 0, reminders: 0, checked: 0 };
+  const out = { released: 0, trackA: 0, reminders: 0, checked: 0, githubSynced: 0, sheetSynced: false };
   const now = Date.now();
 
   // 1. free expired claims
@@ -53,9 +55,9 @@ Deno.serve(handler(async (req) => {
     }
   }
 
-  // 3. Track B reminders for the next batch of participants
+  // 3. GitHub activity sync + Track B reminders for the next batch of participants
   const { data: state } = await db.from("sweep_state").select("*").eq("id", 1).single();
-  let q = db.from("participants").select("user_id,github_login,gitlab_id").not("unstop_id", "is", null).order("user_id").limit(BATCH);
+  let q = db.from("participants").select("user_id,github_id,github_login,name,avatar_url,gitlab_id,unstop_id").order("user_id").limit(BATCH);
   if (state?.cursor_user) q = q.gt("user_id", state.cursor_user);
   const { data: batch } = await q;
   const { data: orgRows } = await db.from("orgs").select("github_owners,gitlab_owners");
@@ -73,26 +75,36 @@ Deno.serve(handler(async (req) => {
 
   for (const p of batch ?? []) {
     out.checked++;
-    const query = encodeURIComponent(`type:pr is:merged author:${p.github_login} created:${WINDOW_UTC} merged:${WINDOW_UTC}`);
-    const res = await gh(`/search/issues?q=${query}&per_page=100`).catch((e) => { console.error(e); return null; });
-    for (const it of res?.items ?? []) {
-      const repo = it.repository_url.replace("https://api.github.com/repos/", "").toLowerCase();
-      if (ghOwners.has(repo.split("/")[0]) && !tracked.has(repo)) await remind(p.user_id, it.html_url, repo);
+    try {
+      await syncParticipantGitHub(db, p);
+      out.githubSynced++;
+    } catch (e) {
+      console.error("sweep github sync failed", p.github_login, e);
     }
-    if (p.gitlab_id && Deno.env.get("GITLAB_TOKEN")) {
-      const mrs = await gl(`/merge_requests?scope=all&state=merged&author_id=${p.gitlab_id}&created_after=2027-01-31T18:30:00Z&created_before=2027-02-28T18:29:59Z&per_page=100`).catch(() => null);
-      for (const mr of mrs ?? []) {
-        if (!inWindow(mr.merged_at)) continue;
-        const path = mr.web_url.replace("https://gitlab.com/", "").split("/-/")[0].toLowerCase();
-        if (glOwners.has(path.split("/")[0])) await remind(p.user_id, mr.web_url, path);
+    if (p.unstop_id) {
+      const { data: mergedPrs } = await db.from("participant_github_prs")
+        .select("pr_url,repo_full_name").eq("user_id", p.user_id).eq("is_merged", true);
+      for (const pr of mergedPrs ?? []) {
+        const repo = pr.repo_full_name.toLowerCase();
+        if (ghOwners.has(repo.split("/")[0]) && !tracked.has(repo)) await remind(p.user_id, pr.pr_url, repo);
+      }
+      if (p.gitlab_id && Deno.env.get("GITLAB_TOKEN")) {
+        const mrs = await gl(`/merge_requests?scope=all&state=merged&author_id=${p.gitlab_id}&created_after=2027-01-31T18:30:00Z&created_before=2027-02-28T18:29:59Z&per_page=100`).catch(() => null);
+        for (const mr of mrs ?? []) {
+          if (!inWindow(mr.merged_at)) continue;
+          const path = mr.web_url.replace("https://gitlab.com/", "").split("/-/")[0].toLowerCase();
+          if (glOwners.has(path.split("/")[0])) await remind(p.user_id, mr.web_url, path);
+        }
       }
     }
-    await sleep(2100);
+    await sleep(4100);
   }
   const done = (batch ?? []).length < BATCH;
   await db.from("sweep_state").update({ cursor_user: done ? null : batch!.at(-1)!.user_id, last_run: new Date().toISOString() }).eq("id", 1);
 
-  // 4. flags
+  // 4. flags & live Google Sheet sync
   await db.rpc("refresh_flags");
+  const sheet = await syncGoogleSheet(db).catch((e) => { console.error("sweep sheet sync failed", e); return { synced: false }; });
+  out.sheetSynced = !!sheet.synced;
   return json(out);
 }));

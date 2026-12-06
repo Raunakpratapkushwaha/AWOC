@@ -4,6 +4,8 @@
 import { admin, caller, handler, HttpError, json } from "../_shared/util.ts";
 import { gh } from "../_shared/github.ts";
 import { grantRoles } from "../_shared/discord.ts";
+import { syncParticipantGitHub } from "../_shared/github_sync.ts";
+import { syncGoogleSheet } from "../_shared/sheets.ts";
 
 Deno.serve(handler(async (req) => {
   const db = admin();
@@ -87,5 +89,19 @@ Deno.serve(handler(async (req) => {
   }
 
   const { data: conflict } = await db.from("link_conflicts").select("id").eq("user_id", user.id).is("resolved_at", null).limit(1).maybeSingle();
-  return json({ participant: p, message, discordNote, conflictPending: !!conflict });
+
+  // Sync participant's public GitHub repos & coding-window PRs on sign-in (throttled to every 5 mins unless forced)
+  let { data: githubStats } = await db.from("participant_github_stats").select("*").eq("user_id", user.id).maybeSingle();
+  const stale = !githubStats || (Date.now() - Date.parse(githubStats.last_synced_at) > 5 * 60 * 1000);
+  if (stale || body.force_github_sync) {
+    try {
+      const token = typeof body.provider_token === "string" && body.provider_token ? body.provider_token : null;
+      githubStats = await syncParticipantGitHub(db, p, token);
+      await syncGoogleSheet(db).catch((e) => console.error("Google Sheet sync failed:", e));
+    } catch (e) {
+      console.error("GitHub activity sync failed:", e);
+    }
+  }
+
+  return json({ participant: p, message, discordNote, conflictPending: !!conflict, githubStats });
 }));
