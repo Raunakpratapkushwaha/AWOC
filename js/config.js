@@ -14,6 +14,17 @@ window.AWOC = {
     github: "#"
   },
 
+  // The meadow photo behind the page, and where things are in it (in photo pixels).
+  // To use a different photo, replace assets/meadow.jpg and update these numbers.
+  photo: {
+    src: "assets/meadow.jpg",
+    w: 2848, h: 852,
+    screen: [1292, 385, 1608, 612],   // the computer's screen: left, top, right, bottom
+    screenRadius: 12,
+    focus: [1454, 555],               // centre of the computer
+    computerWidth: 392
+  },
+
   // All times are IST (+05:30)
   dates: {
     registrationOpens: "2026-12-12T00:00:00+05:30",

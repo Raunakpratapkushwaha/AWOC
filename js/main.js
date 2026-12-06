@@ -27,8 +27,17 @@
   function measure() {
     anchors = stages.map(el => {
       const r = el.getBoundingClientRect(), top = r.top + scrollY;
-      return { el, top, bottom: top + r.height, mid: top + r.height / 2,
-        x: +el.dataset.x, scale: +el.dataset.scale, ms: +(el.dataset.ms || .22), screen: el.dataset.screen };
+      // the computer sits in the middle of the free space beside the section's panel
+      let x = +el.dataset.x, free = innerWidth;
+      const panel = el.querySelector('.panel');
+      if (panel && innerWidth > 900) {
+        const pl = panel.offsetLeft, pr = pl + panel.offsetWidth;
+        const left = el.classList.contains('left');            // panel on the left → computer on the right
+        const a = left ? pr : 0, b = left ? innerWidth : pl;
+        free = Math.max(0, b - a); x = (a + b) / 2 / innerWidth;
+      }
+      return { el, top, bottom: top + r.height, mid: top + r.height / 2, x, free,
+        zoom: +el.dataset.zoom, mzoom: +(el.dataset.mzoom || 1), screen: el.dataset.screen };
     });
   }
   measure();
@@ -36,35 +45,30 @@
   addEventListener('load', measure);
   new ResizeObserver(measure).observe(document.body);
 
-  // time of day across the page: night → dawn → day → sunset → dusk → night
-  const SKY = [[0, .10], [.10, .30], [.55, .56], [.76, .68], [.9, .80], [1, .93]];
-  const skyAt = p => {
-    for (let i = 0; i < SKY.length - 1; i++) {
-      const [p0, t0] = SKY[i], [p1, t1] = SKY[i + 1];
-      if (p <= p1) return t0 + (t1 - t0) * smooth(0, 1, (p - p0) / (p1 - p0));
-    }
-    return SKY[SKY.length - 1][1];
-  };
-
+  // time of day across the page: morning at the top → day → sunset → dusk → night at the footer
+  const todAt = p => p;
   let lastY = scrollY, vel = 0;
-  const state = { sky: .1, x: .72, scale: .46, screen: 'term', vel: 0, p: 0 };
+  const state = { tod: 0, x: .5, zoom: 1, screen: 'term', vel: 0, p: 0 };
   function computeState() {
     const vh = innerHeight, docH = document.documentElement.scrollHeight - vh;
     const p = docH > 0 ? clamp(scrollY / docH, 0, 1) : 0;
-    const narrow = innerWidth <= 900;
+    const narrow = innerWidth / innerHeight < 1 || innerWidth <= 700;
     const vc = scrollY + vh * .5;
     // which two stages are we between? hold still while reading, glide in between
     let i = 0; while (i < anchors.length - 1 && vc > anchors[i + 1].mid) i++;
     const a = anchors[i], b = anchors[Math.min(i + 1, anchors.length - 1)];
     const f = a === b ? 0 : smooth(.3, .7, (vc - a.mid) / (b.mid - a.mid));
     const ax = narrow ? .5 : a.x, bx = narrow ? .5 : b.x;
-    const as = narrow ? a.ms : a.scale, bs = narrow ? b.ms : b.scale;
+    const az = narrow ? a.mzoom : a.zoom, bz = narrow ? b.mzoom : b.zoom;
     state.x = ax + (bx - ax) * f;
-    state.scale = as + (bs - as) * f;
+    // the computer may use up to ~70% of the free width beside the panel
+    const af = narrow ? innerWidth : a.free, bf = narrow ? innerWidth : b.free;
+    state.maxW = (af + (bf - af) * f) * .7;
+    state.zoom = az + (bz - az) * f;
     // the screen shows the channel of the stage under the middle of the viewport
     const cur = anchors.find(s => vc >= s.top && vc < s.bottom) || a;
     state.screen = cur.screen;
-    state.p = p; state.sky = skyAt(p);
+    state.p = p; state.tod = todAt(p);
     vel = vel * .85 + (scrollY - lastY) * .15; lastY = scrollY; state.vel = vel;
     return state;
   }
@@ -77,10 +81,15 @@
   function hud() {
     const p = state.p;
     bar.style.transform = `scaleX(${p})`;
-    // a 24-hour day across the page, from 04:00 to 23:30
-    const mins = Math.round(240 + p * (1410 - 240));
+    // the day across the page, from 07:00 to 23:30
+    const mins = Math.round(420 + p * (1410 - 420));
     clockTime.textContent = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-    clock.classList.toggle('day', mins >= 390 && mins <= 1110);
+    clock.classList.toggle('day', mins <= 1110);
+    // reveal any panel that has come into view (backup for the IntersectionObserver)
+    for (const el of panels) if (!el.classList.contains('in')) {
+      const r = el.getBoundingClientRect();
+      if (r.top < innerHeight * .88 && r.bottom > 0) { el.classList.add('in'); if (!reduce) $$('[data-count]', el).forEach(countUp); }
+    }
     // panels drift a little slower than the page
     if (!reduce) {
       const vh = innerHeight;
@@ -167,11 +176,12 @@
 
   /* ---------- reveals + counters ---------- */
   panels.forEach(p => { p.classList.add('reveal'); [...p.children].forEach((c, i) => c.style.setProperty('--i', i)); });
-  const countUp = el => {
+  function countUp(el) {
+    if (el.dataset.done) return; el.dataset.done = 1;
     const to = +el.dataset.count, t0 = performance.now();
     const step = now => { const k = clamp((now - t0) / 1200, 0, 1); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
-  };
+  }
   const rv = new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
     e.target.classList.add('in'); rv.unobserve(e.target);
