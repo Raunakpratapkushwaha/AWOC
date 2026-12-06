@@ -6,6 +6,7 @@ window.AWOC = {
   // Replace with the real Unstop listing once it is live (12 Dec 2026)
   registerUrl: "https://unstop.com",
   discordUrl: "#",            // Discord invite link
+  googleSheetUrl: "#",        // optional: view-only link to the live Google Sheet (shown on /admin)
   sponsorEmail: "awoc@example.com", // sponsor / contact email
   // Tracking system (Supabase): PLACEHOLDERS until the project exists. See BACKEND.md.
   // The anon key is meant to be public; row-level security in the database protects the data.

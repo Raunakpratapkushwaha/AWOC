@@ -1,6 +1,6 @@
 // /admin: review queue, publish, Unstop import, blocked links, disputes and the decision log.
 // The database enforces every rule (roles, reasons, two mentors for L3); this page only presents it.
-import { sb, configured, $, $$, esc, ist, short, say, call, header } from './app.js';
+import { sb, configured, $, $$, esc, ist, short, say, call, header, C } from './app.js';
 
 const POINTS_B = [[5, 10, 18], [8, 15, 25], [12, 22, 35]];
 const OUTCOME = { approve: 'Approved', approve_hand_applied: 'Approved (hand-applied)', reject: 'Rejected', bad_faith: 'Bad faith', reopen: 'Reopened' };
@@ -158,6 +158,77 @@ async function loadLog() {
     : '<tr><td colspan="6" class="small">No decisions yet.</td></tr>';
 }
 
+/* ---------- GitHub activity, Excel & Google Sheet ---------- */
+async function loadGitHubAdmin() {
+  const { data } = await sb.from('github_leaderboard').select('public_repos_count,prs_raised_count,prs_merged_count');
+  const rows = data || [];
+  const repos = rows.reduce((a, r) => a + (r.public_repos_count || 0), 0);
+  const raised = rows.reduce((a, r) => a + (r.prs_raised_count || 0), 0);
+  const merged = rows.reduce((a, r) => a + (r.prs_merged_count || 0), 0);
+  $('#ghSummary').textContent = `${rows.length} synced participants · ${repos} public repos · ${raised} PRs raised · ${merged} PRs merged (1–28 Feb 2027).`;
+  $('#sheetSyncBtn').disabled = !lead;
+  $('#syncAllGhBtn').disabled = !lead;
+  if (C.googleSheetUrl && C.googleSheetUrl !== '#') {
+    $('#openSheetLink').href = C.googleSheetUrl;
+    $('#openSheetLink').classList.remove('hide');
+  }
+}
+
+$('#xlsxBtn').addEventListener('click', async () => {
+  const b = $('#xlsxBtn'); b.disabled = true;
+  say($('#ghAdminOut'), 'Building Excel (.xlsx) workbook…');
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(`${C.supabaseUrl}/functions/v1/export-github-excel`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}`, apikey: C.supabaseAnonKey },
+    });
+    if (!res.ok) {
+      let msg = `Export failed (${res.status})`;
+      try { const j = await res.json(); msg = j.error || msg; } catch (_) {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'awoc-2027-github-activity.xlsx';
+    document.body.append(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    say($('#ghAdminOut'), 'Downloaded awoc-2027-github-activity.xlsx.', 'ok');
+  } catch (e) {
+    say($('#ghAdminOut'), esc(e.message), 'err');
+  }
+  b.disabled = false;
+});
+
+$('#sheetSyncBtn').addEventListener('click', async () => {
+  const b = $('#sheetSyncBtn'); b.disabled = true;
+  say($('#ghAdminOut'), 'Syncing live Google Sheet…');
+  try {
+    const r = await call('sync-github', { sheet_only: true });
+    say($('#ghAdminOut'), r.sheet?.synced
+      ? `Google Sheet updated (Leaderboard: ${r.sheet.rows?.Leaderboard ?? 0}, Repos: ${r.sheet.rows?.['Public Repos'] ?? 0}, PRs: ${r.sheet.rows?.['Pull Requests'] ?? 0}).`
+      : esc(r.sheet?.reason || 'Google Sheet sync skipped.'), r.sheet?.synced ? 'ok' : 'warn');
+  } catch (e) {
+    say($('#ghAdminOut'), esc(e.message), 'err');
+  }
+  b.disabled = !lead;
+});
+
+$('#syncAllGhBtn').addEventListener('click', async () => {
+  if (!confirm('Re-sync GitHub repos and PRs for all participants and update the live Google Sheet?')) return;
+  const b = $('#syncAllGhBtn'); b.disabled = true;
+  say($('#ghAdminOut'), 'Syncing all participants from GitHub… this may take a minute.');
+  try {
+    const r = await call('sync-github', { all: true });
+    say($('#ghAdminOut'), `Synced ${r.syncedCount} participants. Google Sheet: ${r.sheet?.synced ? 'updated' : esc(r.sheet?.reason || 'skipped')}.`, 'ok');
+    loadGitHubAdmin();
+  } catch (e) {
+    say($('#ghAdminOut'), esc(e.message), 'err');
+  }
+  b.disabled = !lead;
+});
+
 /* ---------- start ---------- */
 async function main() {
   const session = await header();
@@ -175,6 +246,6 @@ async function main() {
     $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
     $$('[data-panel]').forEach(p => p.classList.toggle('hide', p.dataset.panel !== b.dataset.p));
   }));
-  loadQueue(); loadPublish(); loadImport(); loadLinks(); loadDisputes(); loadLog();
+  loadQueue(); loadPublish(); loadImport(); loadLinks(); loadDisputes(); loadLog(); loadGitHubAdmin();
 }
 main();

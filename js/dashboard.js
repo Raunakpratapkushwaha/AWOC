@@ -91,11 +91,45 @@ async function loadDisputes() {
     <span>${esc(d.message)}</span>${d.resolution ? `<span class="small">Organisers: ${esc(d.resolution)}</span>` : ''}</li>`).join('');
 }
 
+async function loadGitHubActivity(userId) {
+  const [{ data: rankRow }, { data: repos }, { data: prs }] = await Promise.all([
+    sb.from('github_leaderboard').select('*').eq('user_id', userId).maybeSingle(),
+    sb.from('participant_public_repos').select('*').order('stargazers_count', { ascending: false }).limit(20),
+    sb.from('participant_github_prs').select('*').order('is_merged', { ascending: false }).order('created_at_gh', { ascending: false }).limit(20),
+  ]);
+  $('#ghRank').textContent = rankRow ? `#${rankRow.rank}` : '–';
+  $('#ghReposCount').textContent = rankRow ? rankRow.public_repos_count : '0';
+  $('#ghRaisedCount').textContent = rankRow ? rankRow.prs_raised_count : '0';
+  $('#ghMergedCount').textContent = rankRow ? rankRow.prs_merged_count : '0';
+  $('#ghSyncTime').textContent = rankRow?.last_synced_at ? `Last synced ${ist(rankRow.last_synced_at)}.` : 'Not synced yet.';
+
+  $('#ghRepoList').innerHTML = repos?.length
+    ? repos.map(r => `<li><a href="${esc(r.html_url)}" target="_blank" rel="noopener">${esc(r.full_name)}</a> <span class="small">${r.language ? esc(r.language) + ' · ' : ''}${r.stargazers_count} ★${r.is_fork ? ' · fork' : ''}</span></li>`).join('')
+    : '<li class="small">No public repositories found.</li>';
+
+  $('#ghPrList').innerHTML = prs?.length
+    ? prs.map(pr => `<li><span class="row"><span class="chip ${pr.is_merged ? 'ok' : pr.state === 'open' ? 'warn' : ''}">${esc(pr.state)}</span><a href="${esc(pr.pr_url)}" target="_blank" rel="noopener">${esc(pr.title || short(pr.pr_url))}</a></span><span class="small">${esc(pr.repo_full_name)} #${pr.pr_number}</span></li>`).join('')
+    : '<li class="small">No PRs found in the 1–28 Feb 2027 coding window yet.</li>';
+}
+
 async function main() {
   const session = await header();
   if (!configured || !session) { location.replace('/login'); return; }
   try { renderAccount(await call('link-account', session.provider_token ? { provider_token: session.provider_token } : {})); }
   catch (e) { say($('#topMsg'), esc(e.message), 'err'); $('#hello').textContent = 'We couldn’t load your account.'; return; }
+
+  $('#refreshGhBtn').addEventListener('click', async () => {
+    const b = $('#refreshGhBtn'); b.disabled = true;
+    say($('#ghSyncMsg'), 'Syncing public repos and PRs from GitHub…');
+    try {
+      const r = await call('sync-github', session.provider_token ? { provider_token: session.provider_token } : {});
+      say($('#ghSyncMsg'), `Synced ${r.stats.public_repos_count} public repos, ${r.stats.prs_raised_count} PRs raised, ${r.stats.prs_merged_count} PRs merged.`, 'ok');
+      await loadGitHubActivity(session.user.id);
+    } catch (err) {
+      say($('#ghSyncMsg'), esc(err.message), 'err');
+    }
+    b.disabled = false;
+  });
 
   $('#unstopForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -131,6 +165,6 @@ async function main() {
     say($('#dOut'), 'Sent. Mentors will review it against the decision log.', 'ok'); e.target.reset(); loadDisputes();
   });
 
-  loadContributions(); loadNotices(); loadDisputes();
+  loadContributions(); loadNotices(); loadDisputes(); loadGitHubActivity(session.user.id);
 }
 main();

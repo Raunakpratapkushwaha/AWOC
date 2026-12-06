@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leaderboard · ABES Winter of Code 2027</title>
-<meta name="description" content="AWoC 2027 standings for Track A and Track B.">
+<meta name="description" content="AWoC 2027 live GitHub PR rankings and Track A / Track B standings.">
 <meta name="theme-color" content="#071029">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,16 +31,30 @@
 
 <main class="wrap">
   <h1 class="page-title">Leaderboard</h1>
-  <p class="lede">Two tracks, two leaderboards: points never combine across them. Standings update after each mentor review pass, at least twice a week in February.</p>
-  <div class="tabs" role="tablist" aria-label="Track">
-    <button role="tab" aria-selected="true" data-t="A">Track A · Sponsor &amp; Campus</button>
+  <p class="lede">Top 10 participants and your own live rank. GitHub activity is ranked strictly by merged public PRs during 1–28 Feb 2027 (IST) and updates live on sync; Track A &amp; B points update after mentor review passes.</p>
+  <div class="tabs" role="tablist" aria-label="Leaderboard view">
+    <button role="tab" aria-selected="true" data-t="G">Live GitHub PRs</button>
+    <button role="tab" aria-selected="false" data-t="A">Track A · Sponsor &amp; Campus</button>
     <button role="tab" aria-selected="false" data-t="B">Track B · GSoC</button>
   </div>
+
+  <section class="box" id="myRankBox">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Your rank &amp; stats</h2>
+      <button class="btn btn-ghost btn-sm hide" id="refreshBtn" type="button">Refresh my stats</button>
+    </div>
+    <div id="myRankBody" style="margin-top:10px"><p class="small">Checking sign-in…</p></div>
+    <div class="note" id="myRankMsg"></div>
+  </section>
+
   <section class="box">
-    <p class="small" id="when"></p>
-    <div class="scroll"><table class="table">
-      <thead><tr><th scope="col">Rank</th><th scope="col">Participant</th><th scope="col" class="num">Approved</th><th scope="col" class="num">Points</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="4" class="small">Loading…</td></tr></tbody>
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0" id="boardTitle">Top 10 · Live GitHub PRs</h2>
+      <p class="small" id="when" style="margin:0"></p>
+    </div>
+    <div class="scroll" style="margin-top:14px"><table class="table">
+      <thead id="thead"><tr><th scope="col">Rank</th><th scope="col">Participant</th><th scope="col" class="num">Public Repos</th><th scope="col" class="num">PRs Raised</th><th scope="col" class="num">PRs Merged</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="small">Loading…</td></tr></tbody>
     </table></div>
   </section>
 </main>
