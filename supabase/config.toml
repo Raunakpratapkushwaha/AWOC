@@ -8,3 +8,8 @@ verify_jwt = false
 # called by the hourly schedule with the CRON_SECRET header
 [functions.daily-sweep]
 verify_jwt = false
+
+# `supabase db push --include-seed` loads the eligible GSoC orgs. staff.sql is run by hand once mentors have signed in.
+[db.seed]
+enabled = true
+sql_paths = ["./seed/orgs.sql"]
