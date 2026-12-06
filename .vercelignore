@@ -1,0 +1,8 @@
+# backend source, tooling and docs: kept in the repo, not served on the website
+supabase
+scripts
+github-app
+BACKEND.md
+README.md
+data/orgs-overrides.json
+.vscode

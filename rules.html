@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rulebook · ABES Winter of Code 2027</title>
+<meta name="description" content="The ABES Winter of Code 2027 rulebook: eligibility, tracks, what counts, scoring, verification, conduct and disputes.">
+<meta name="theme-color" content="#071029">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="app">
+<header class="nav" id="nav">
+  <a class="logo" href="/" aria-label="AWoC 2027 home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 3.2v8.3"/><path d="M6.6 6.4a8 8 0 1 0 10.8 0"/></svg>awoc<span class="yr">’27</span>
+  </a>
+  <nav class="links" aria-label="Pages">
+    <a href="/">Home</a>
+    <a href="/rules">Rulebook</a>
+    <a href="/orgs">GSoC orgs</a>
+    <a href="/leaderboard">Leaderboard</a>
+    <a href="/dashboard">Dashboard</a>
+  </nav>
+  <a class="btn btn-sm" id="authBtn" href="/login">Sign in</a>
+  <button class="menu" id="menuBtn" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+</header>
+
+<main class="wrap narrow rulebook">
+  <h1 class="page-title">Rulebook</h1>
+  <p class="lede">By registering for ABES Winter of Code 2027 (AWoC), you agree to these rules. All dates and times are in IST.</p>
+  <ol class="toc">
+    <li><a href="#who">Who can take part</a></li><li><a href="#accounts">Your accounts</a></li><li><a href="#dates">Key dates</a></li>
+    <li><a href="#tracks">Tracks</a></li><li><a href="#counts">What counts</a></li><li><a href="#claiming">Track A: claiming issues</a></li>
+    <li><a href="#scoring">Scoring</a></li><li><a href="#verified">How points are verified</a></li><li><a href="#conduct">Conduct</a></li>
+    <li><a href="#disputes">Disputes</a></li><li><a href="#results">Results and recognition</a></li><li><a href="#changes">Changes to these rules</a></li>
+  </ol>
+
+  <h2 id="who">1. Who can take part</h2>
+  <ol>
+    <li>AWoC is open to college students.</li>
+    <li>Register on <a class="js-register" href="#">Unstop</a> between 12 Dec 2026 and 31 Jan 2027. A one-time registration fee applies, as shown on the Unstop listing.</li>
+    <li>One person, one registration, one GitHub account. Duplicate or shared accounts are disqualified.</li>
+  </ol>
+
+  <h2 id="accounts">2. Your accounts</h2>
+  <ol>
+    <li><a href="/login">Sign in</a> to the AWoC website with GitHub and link your Unstop registration. Only linked accounts appear on the leaderboard.</li>
+    <li>To score merge requests on GitLab-hosted organisations, also link your GitLab account.</li>
+    <li>Points are tied to your account ID, so changing your GitHub username mid-event is fine.</li>
+  </ol>
+
+  <h2 id="dates">3. Key dates</h2>
+  <div class="scroll"><table class="table">
+    <thead><tr><th scope="col">Phase</th><th scope="col">Dates</th></tr></thead>
+    <tbody>
+      <tr><td>Registration</td><td>12 Dec 2026 – 31 Jan 2027</td></tr>
+      <tr><td>Onboarding: Git and GitHub workshop, Discord, rules</td><td>25–31 Jan 2027</td></tr>
+      <tr><td>Coding period</td><td>1–28 Feb 2027</td></tr>
+      <tr><td>Mini hackathon (3-hour online showcase)</td><td>15–16 Feb 2027</td></tr>
+      <tr><td>Leaderboard freeze and final review</td><td>1–7 Mar 2027</td></tr>
+      <tr><td>Results, certificates and prizes</td><td>around 14 Mar 2027</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="tracks">4. Tracks</h2>
+  <ol>
+    <li><b>Track A, Sponsor &amp; Campus:</b> issues on repos run by AWoC’s sponsors and the coding club.</li>
+    <li><b>Track B, GSoC:</b> contributions to any organisation on Google’s official Summer of Code organisation lists for 2024, 2025 or 2026, hosted on GitHub or GitLab. The <a href="/orgs">list of eligible organisations</a> published on the AWoC website before 1 Feb is final.</li>
+    <li>You may score in both tracks. Each track has its own leaderboard, and points never combine across them.</li>
+  </ol>
+
+  <h2 id="counts">5. What counts</h2>
+  <ol>
+    <li>A contribution counts only if it is <b>opened and merged between 1 Feb 2027 00:00 and 28 Feb 2027 23:59</b>.</li>
+    <li>It must be your own work, authored from your linked account.</li>
+    <li>Contributions to your own repositories or forks don’t count.</li>
+    <li>A closed PR scores 0. If the maintainer applied your change by hand instead of merging it, submit it with proof, such as a link to the commit, and a mentor may count it.</li>
+    <li>There is no limit on how many contributions you make.</li>
+    <li>Follow each project’s own contributing guidelines and code of conduct.</li>
+  </ol>
+
+  <h2 id="claiming">6. Track A: claiming issues</h2>
+  <ol>
+    <li>Comment <code>/assign</code> on an open issue to claim it. The bot assigns it to you for 48 hours.</li>
+    <li>If you haven’t opened a PR in 48 hours, the issue is freed for others.</li>
+    <li>Your PR must link its issue, for example “Closes #12”. PRs without a linked issue score 0.</li>
+  </ol>
+
+  <h2 id="scoring">7. Scoring</h2>
+  <p><b>Track A</b> is scored by the issue’s label: Easy = 4 points, Hard = 8 points.</p>
+  <p><b>Track B</b> is scored by the organisation’s size (GitHub or GitLab stars on the repo, recorded when your PR is checked) and the PR level a mentor assigns:</p>
+  <div class="scroll"><table class="matrix">
+    <thead><tr><th scope="col">Org size</th><th scope="col">PR L1 · Minor</th><th scope="col">PR L2 · Standard</th><th scope="col">PR L3 · Substantial</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">L1 · under 2,000 ★</th><td>5</td><td>10</td><td>18</td></tr>
+      <tr><th scope="row">L2 · 2,000–15,000 ★</th><td>8</td><td>15</td><td>25</td></tr>
+      <tr><th scope="row">L3 · 15,000+ ★</th><td>12</td><td>22</td><td>35</td></tr>
+    </tbody>
+  </table></div>
+  <ul style="margin-top:16px">
+    <li><b>PR L1, Minor:</b> documentation, typos, configuration; under 10 lines of logic.</li>
+    <li><b>PR L2, Standard:</b> a real bug fix or small feature, roughly under 100 lines.</li>
+    <li><b>PR L3, Substantial:</b> multi-file, non-trivial, 100+ lines.</li>
+  </ul>
+  <p>A contribution a mentor marks as bad faith (duplicate, plagiarised or low-effort) scores −5.</p>
+
+  <h2 id="verified">8. How points are verified</h2>
+  <ol>
+    <li>Track A merges are picked up automatically. Track B contributions must be submitted on your <a href="/dashboard">dashboard</a>.</li>
+    <li>Every contribution is reviewed by a mentor before it scores. L3 contributions in Track B need two mentors.</li>
+    <li>The leaderboard updates after each review pass, at least twice a week. Your dashboard shows where each contribution stands.</li>
+  </ol>
+
+  <h2 id="conduct">9. Conduct</h2>
+  <ol>
+    <li>Be respectful to maintainers, mentors and other participants, on GitHub, GitLab and Discord.</li>
+    <li>No plagiarism: don’t copy another participant’s work or submit someone else’s PR.</li>
+    <li>No spam: don’t open low-effort PRs, mass-produced changes or AI-generated changes you don’t understand.</li>
+    <li>Don’t pressure maintainers to merge or review.</li>
+    <li>Breaking these rules can lead to bad-faith penalties or disqualification, at the organisers’ decision.</li>
+  </ol>
+
+  <h2 id="disputes">10. Disputes</h2>
+  <ol>
+    <li>The leaderboard freezes on 1 Mar 2027.</li>
+    <li>Raise any dispute through the dispute form on your <a href="/dashboard">dashboard</a> by 7 Mar 2027, with links as evidence.</li>
+    <li>Mentors review disputes using the logged decision on each contribution. The organising team’s decision is final.</li>
+  </ol>
+
+  <h2 id="results">11. Results and recognition</h2>
+  <ol>
+    <li>Results are announced around 14 Mar 2027.</li>
+    <li>Participants with at least one approved contribution receive a certificate.</li>
+    <li>Prizes go to the top of each track’s leaderboard; details are announced before the coding period.</li>
+    <li>The mini hackathon is a showcase, not a separate competition.</li>
+  </ol>
+
+  <h2 id="changes">12. Changes to these rules</h2>
+  <p>The organisers may update these rules to fix problems or close loopholes. Changes are announced in #announcements on <a class="js-discord" href="#">Discord</a> and on the website, and never take points away retroactively except for bad faith.</p>
+</main>
+<p class="app-foot">ABES Winter of Code 2027 · <a href="/rules">Rulebook</a> · <a href="/rules#conduct">Code of Conduct</a> · <a href="/">Home</a></p>
+<script src="/js/config.js"></script>
+<script type="module">
+import { header, $$, C } from '/js/app.js';
+header();
+$$('.js-register').forEach(a => { a.href = C.registerUrl; a.target = '_blank'; a.rel = 'noopener'; });
+$$('.js-discord').forEach(a => { a.href = C.discordUrl; });
+</script>
+</body>
+</html>

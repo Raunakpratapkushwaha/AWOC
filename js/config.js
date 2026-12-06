@@ -7,6 +7,11 @@ window.AWOC = {
   registerUrl: "https://unstop.com",
   discordUrl: "#",            // Discord invite link
   sponsorEmail: "awoc@example.com", // sponsor / contact email
+  // Tracking system (Supabase): PLACEHOLDERS until the project exists. See BACKEND.md.
+  // The anon key is meant to be public; row-level security in the database protects the data.
+  supabaseUrl: "",       // e.g. "https://abcdefghijklmnop.supabase.co"
+  supabaseAnonKey: "",   // the project's anon / publishable key
+
   social: {
     linkedin: "#",
     instagram: "#",
@@ -31,7 +36,10 @@ window.AWOC = {
     registrationOpens: "2026-12-12T00:00:00+05:30",
     registrationCloses: "2027-01-31T23:59:59+05:30",
     codingStarts: "2027-02-01T00:00:00+05:30",
-    codingEnds: "2027-02-28T23:59:59+05:30"
+    codingEnds: "2027-02-28T23:59:59+05:30",
+    loginOpens: "2027-01-25T00:00:00+05:30",       // sign-in opens with onboarding
+    freeze: "2027-03-01T00:00:00+05:30",           // leaderboard freeze; Track B submissions close
+    disputesClose: "2027-03-07T23:59:59+05:30"
   },
 
   // Timeline phases (start/end are inclusive dates, IST)
@@ -41,13 +49,15 @@ window.AWOC = {
     { name: "Launch", when: "12 Dec 2026", start: "2026-12-12", end: "2026-12-12",
       what: "Public announcement. The Unstop listing goes live." },
     { name: "Registration", when: "12 Dec 2026 – 31 Jan 2027", start: "2026-12-12", end: "2027-01-31",
-      what: "Register on Unstop and link your GitHub username." },
+      what: "Register on Unstop. From 25 Jan, sign in here with GitHub to link your registration." },
     { name: "Onboarding", when: "25 – 31 Jan 2027", start: "2027-01-25", end: "2027-01-31",
-      what: "Discord invites, Git & GitHub workshop, rules published, track allocation." },
+      what: "Sign-in with GitHub opens on this site, Discord invites, Git & GitHub workshop, rules published." },
     { name: "Coding period", when: "1 – 28 Feb 2027", start: "2027-02-01", end: "2027-02-28",
-      what: "Issue drops, two mentorship sessions a week, the mini hackathon and a live leaderboard." },
+      what: "Claim issues with /assign, open and merge PRs, two mentorship sessions a week, and a leaderboard updated after each review pass." },
+    { name: "Mini hackathon", when: "15 – 16 Feb 2027", start: "2027-02-15", end: "2027-02-16",
+      what: "A 3-hour online showcase: pitch and demo what you’ve built." },
     { name: "Evaluation", when: "1 – 7 Mar 2027", start: "2027-03-01", end: "2027-03-07",
-      what: "Leaderboard freeze, final mentor review, disputes settled." },
+      what: "Leaderboard freezes on 1 Mar, final mentor review, disputes raised on your dashboard by 7 Mar." },
     { name: "Closing", when: "~14 Mar 2027", start: "2027-03-14", end: "2027-03-14",
       what: "Results, certificates and prizes." }
   ]

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · ABES Winter of Code 2027</title>
+<meta name="description" content="Your AWoC 2027 accounts, submissions and points.">
+<meta name="theme-color" content="#071029">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="app">
+<header class="nav" id="nav">
+  <a class="logo" href="/" aria-label="AWoC 2027 home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 3.2v8.3"/><path d="M6.6 6.4a8 8 0 1 0 10.8 0"/></svg>awoc<span class="yr">’27</span>
+  </a>
+  <nav class="links" aria-label="Pages">
+    <a href="/">Home</a>
+    <a href="/rules">Rulebook</a>
+    <a href="/orgs">GSoC orgs</a>
+    <a href="/leaderboard">Leaderboard</a>
+    <a href="/dashboard">Dashboard</a>
+  </nav>
+  <a class="btn btn-sm" id="authBtn" href="/login">Sign in</a>
+  <button class="menu" id="menuBtn" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+</header>
+
+<main class="wrap">
+  <h1 class="page-title">Your dashboard</h1>
+  <p class="lede" id="hello">Loading your account…</p>
+  <div class="note" id="topMsg"></div>
+  <div class="grid2">
+    <section class="box">
+      <h2>Accounts</h2>
+      <ul class="accounts">
+        <li><b>GitHub</b><span id="acGithub">…</span><span class="chip ok">Signed in</span></li>
+        <li><b>Unstop</b><span id="acUnstop">…</span><span id="acUnstopChip"></span></li>
+        <li><b>GitLab</b><span class="small">Only for GSoC orgs on gitlab.com</span><span id="acGitlab"></span></li>
+        <li><b>Discord</b><span class="small" id="acDiscordNote">Optional: gives you the participant role and your track channels</span><span id="acDiscord"></span></li>
+      </ul>
+      <form id="unstopForm" class="hide">
+        <label class="field"><span>Unstop registration ID</span>
+          <span class="row"><input class="input" id="unstopId" required autocomplete="off"><button class="btn btn-sm" type="submit">Link</button></span></label>
+        <p class="small">We couldn’t match your GitHub emails to an Unstop registration yet. Registrations are imported daily, so it may appear on its own; or enter the ID from your Unstop registration. Until it’s linked you can browse, but nothing scores.</p>
+      </form>
+      <fieldset class="field" id="tracksBox" style="border:0;padding:0;margin:16px 0 0">
+        <legend>Tracks you plan to do. You can score in both; the leaderboards stay separate.</legend>
+        <span class="row"><label class="check"><input type="checkbox" value="A"> Track A · Sponsor &amp; Campus</label>
+        <label class="check"><input type="checkbox" value="B"> Track B · GSoC</label></span>
+      </fieldset>
+    </section>
+    <section class="box">
+      <h2>Submit a Track B contribution</h2>
+      <p class="small">Track A merges are picked up automatically. For Track B, paste a merged pull request (GitHub) or merge request (gitlab.com) from an <a href="/orgs">eligible GSoC org</a>, opened and merged between 1 and 28 Feb 2027.</p>
+      <form id="submitForm">
+        <label class="field"><span>Link</span><input class="input" id="prUrl" type="url" placeholder="https://github.com/owner/repo/pull/123" required></label>
+        <label class="check"><input type="checkbox" id="handApplied"> Applied by maintainer (closed, not merged)</label>
+        <label class="field hide" id="proofField" style="margin-top:12px"><span>Proof the change landed, such as a link to the commit</span><input class="input" id="proofUrl" type="url"></label>
+        <p><button class="btn" type="submit" id="submitBtn" style="margin-top:14px">Check and submit</button></p>
+      </form>
+      <div class="note" id="submitMsg"></div>
+      <ul class="checks" id="checks"></ul>
+    </section>
+  </div>
+  <section class="box hide" id="noticesBox"><h2>Reminders</h2><ul class="contribs" id="notices"></ul></section>
+  <section class="box">
+    <h2>Your contributions</h2>
+    <p class="small">Each one moves through these stages. Points reach the leaderboard after the next review pass, at least twice a week.</p>
+    <ul class="contribs" id="contribs"><li class="small">Nothing yet.</li></ul>
+  </section>
+  <section class="box" id="disputeBox">
+    <h2>Raise a dispute</h2>
+    <p class="small">Open until <b>7 Mar 2027</b>. Mentors check the logged decision on the contribution; the organising team’s decision is final.</p>
+    <form id="disputeForm">
+      <label class="field"><span>Contribution</span><select class="input" id="dContrib"><option value="">Not about one contribution</option></select></label>
+      <label class="field"><span>What’s wrong?</span><textarea class="input" id="dText" required minlength="10" maxlength="4000"></textarea></label>
+      <label class="field"><span>Evidence links</span><input class="input" id="dEvidence"></label>
+      <button class="btn btn-ghost" type="submit">Send dispute</button>
+    </form>
+    <div class="note" id="dOut"></div>
+    <ul class="contribs" id="disputes"></ul>
+  </section>
+</main>
+<p class="app-foot">ABES Winter of Code 2027 · <a href="/rules">Rulebook</a> · <a href="/rules#conduct">Code of Conduct</a> · <a href="/">Home</a></p>
+<script src="/js/config.js"></script>
+<script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>

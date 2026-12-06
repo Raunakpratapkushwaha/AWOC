@@ -128,6 +128,13 @@
   else if (now0 <= T('codingEnds')) { status.textContent = 'Coding period is live'; status.classList.add('live'); }
   else status.textContent = 'AWoC 2027 has wrapped. See you next winter.';
 
+  // from onboarding, a signed-in visitor sees Dashboard in place of the header's Register button
+  const signedIn = Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k));
+  if (C.supabaseUrl && signedIn && now0 >= T('loginOpens')) {
+    const b = $('.nav .js-register');
+    if (b) { b.textContent = 'Dashboard'; b.href = '/dashboard'; b.removeAttribute('target'); b.removeAttribute('rel'); b.classList.remove('js-register'); }
+  }
+
   const cd = $('#countdown'), cdLabel = $('#cdLabel'), prev = {};
   function tick() {
     const n = Date.now();

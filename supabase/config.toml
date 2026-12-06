@@ -1,0 +1,10 @@
+# Supabase CLI settings for the AWoC tracking functions. See BACKEND.md.
+project_id = "awoc-2027"
+
+# GitHub calls this directly and signs each request; it checks the signature itself
+[functions.github-webhook]
+verify_jwt = false
+
+# called by the hourly schedule with the CRON_SECRET header
+[functions.daily-sweep]
+verify_jwt = false

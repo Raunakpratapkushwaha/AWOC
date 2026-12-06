@@ -19,6 +19,10 @@ awoc-site/
 └── assets/favicon.svg
 ```
 
+## Tracking system
+
+Sign-in with GitHub, Unstop linking, Track A/B tracking, mentor review and the leaderboard: see [BACKEND.md](BACKEND.md). The inner pages are `login.html`, `dashboard.html`, `leaderboard.html`, `admin.html`, `rules.html` (the rulebook) and `orgs.html` (eligible GSoC orgs). Until the Supabase placeholders in `js/config.js` are filled in, they show "opens 25 Jan" messages instead of failing.
+
 ## Before launch (12 Dec 2026)
 
 In `js/config.js`:
@@ -28,7 +32,6 @@ In `js/config.js`:
 - `social`: LinkedIn, Instagram, X and GitHub links
 
 In `index.html`:
-- The "Code of Conduct" footer link currently points to the FAQ. Point it at your real CoC page once you have one.
 - When a sponsor signs, replace a "Your logo here" slot in the Partners section and the hackathon line "Sponsor problem statements and APIs will be announced here."
 
 ## Swapping the photo

@@ -34,6 +34,8 @@
     <a href="#mentorship">Mentorship</a>
     <a href="#timeline">Timeline</a>
     <a href="#faq">FAQ</a>
+    <a href="/leaderboard">Leaderboard</a>
+    <a href="/rules">Rulebook</a>
   </nav>
   <a class="btn btn-sm js-register" href="#">Register</a>
   <button class="menu" id="menuBtn" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
@@ -65,7 +67,7 @@
 <section class="band stage left" id="about" data-x=".76" data-zoom="1.72" data-mzoom=".6" data-screen="cal">
   <div class="panel">
     <h2>A month of open source, while college is off</h2>
-    <p>ABES Winter of Code is a 30-day open-source contribution program for college students. Register, link your GitHub, pick real issues, open pull requests and climb a tracked leaderboard. Mentors meet you twice a week, and a mini hackathon keeps the energy up halfway through.</p>
+    <p>ABES Winter of Code is a 30-day open-source contribution program for college students. Register on Unstop, sign in here with GitHub, pick real issues, open pull requests and climb a tracked leaderboard. Mentors meet you twice a week, and a mini hackathon keeps the energy up halfway through.</p>
     <p class="muted">It follows the model of GirlScript Summer of Code and Social Winter of Code, squeezed into one focused month.</p>
     <dl class="stats">
       <div><dt>Days of coding</dt><dd data-count="30">30</dd></div>
@@ -89,14 +91,14 @@
 <section class="band stage right" id="tracks" data-x=".24" data-zoom="1.56" data-mzoom=".6" data-screen="tracks">
   <div class="panel">
     <h2>Two tracks, two leaderboards</h2>
-    <p class="sub">Pick the one that fits you. Each track has its own leaderboard, because the scoring is too different to rank together fairly.</p>
+    <p class="sub">Do one or both. Each track has its own leaderboard, because the scoring is too different to rank together fairly, and points never combine across them.</p>
     <div class="cards">
       <article class="card">
         <p class="tag">Track A</p>
         <h3>Sponsor &amp; Campus</h3>
         <p>Problem statements from our sponsors, plus the coding club’s own in-house projects, so there are always issues to pick up. Issues are labelled Easy or Hard and tracked on our board.</p>
         <ul class="ticks">
-          <li>Curated issues on tracked repos</li>
+          <li>Comment <code>/assign</code> to claim an issue for 48 hours</li>
           <li>Merged PRs are picked up automatically</li>
           <li>A great first step if you’ve never contributed</li>
         </ul>
@@ -104,10 +106,10 @@
       <article class="card">
         <p class="tag">Track B</p>
         <h3>GSoC</h3>
-        <p>Contribute to any organisation on Google’s official GSoC organisation lists for 2024, 2025 or 2026. You choose the org. We’ll share an optional starter list of 15–20 beginner-friendly orgs.</p>
+        <p>Contribute to any organisation on Google’s official GSoC organisation lists for 2024, 2025 or 2026, on GitHub or GitLab. You choose the org from the <a href="/orgs">eligible list</a>. We’ll share an optional starter list of 15–20 beginner-friendly orgs.</p>
         <ul class="ticks">
           <li>Any eligible GSoC org, no fixed shortlist</li>
-          <li>Submit your merged PR link; we check it on GitHub</li>
+          <li>Paste your merged PR link on your dashboard; it’s checked in seconds</li>
           <li>Points scale with org size and PR depth</li>
         </ul>
       </article>
@@ -120,11 +122,12 @@
   <div class="panel">
     <h2>How a pull request becomes points</h2>
     <ol class="steps">
-      <li><b>Register</b><span>Sign up on Unstop and link your GitHub username.</span></li>
-      <li><b>Pick an issue</b><span>From the Track A board, or any eligible GSoC org for Track B.</span></li>
-      <li><b>Open a PR</b><span>Do the work, follow the project’s guidelines, get it merged.</span></li>
-      <li><b>Mentor check</b><span>Every merge is reviewed by a mentor in the weekly session, which also keeps things fair.</span></li>
-      <li><b>Leaderboard</b><span>Standings update after each review pass.</span></li>
+      <li><b>Register</b><span>Sign up on Unstop, 12 Dec 2026 – 31 Jan 2027.</span></li>
+      <li><b>Sign in with GitHub</b><span>Once, on this site, from 25 Jan. Your Unstop registration links itself by email.</span></li>
+      <li><b>Pick an issue</b><span>Claim a Track A issue with <code>/assign</code>, or choose any <a href="/orgs">eligible GSoC org</a> for Track B.</span></li>
+      <li><b>Open a PR</b><span>Opened and merged between 1 and 28 Feb. Track A merges are picked up on their own; for Track B, paste the link.</span></li>
+      <li><b>Mentor check</b><span>A mentor reviews every contribution before it scores, which also keeps things fair.</span></li>
+      <li><b>Leaderboard</b><span>Standings update after each review pass, at least twice a week.</span></li>
     </ol>
   </div>
 </section>
@@ -133,7 +136,7 @@
 <section class="band stage right" id="scoring" data-x=".24" data-zoom="1.88" data-mzoom=".6" data-screen="score">
   <div class="panel">
     <h2>Scoring</h2>
-    <p class="sub">Track B points depend on the org’s GitHub stars when you contribute, and the PR level a mentor assigns at review.</p>
+    <p class="sub">Track B points depend on the repo’s GitHub or GitLab stars, recorded when your PR is checked, and the PR level a mentor assigns at review.</p>
     <div class="scroll">
       <table class="matrix" id="matrix">
         <thead>
@@ -148,7 +151,7 @@
     </div>
     <form class="calc" id="calc" aria-label="Track B points calculator">
       <div class="calc-in">
-        <label for="stars">Org’s GitHub stars</label>
+        <label for="stars">Repo’s GitHub or GitLab stars</label>
         <input id="stars" type="number" min="0" step="100" value="5000" inputmode="numeric">
         <fieldset>
           <legend>PR level</legend>
@@ -161,8 +164,9 @@
     </form>
     <div class="rules">
       <div><h4>PR levels</h4><p><b>L1</b> docs, typos, config; under 10 lines of logic. <b>L2</b> a real bug fix or small feature, roughly under 100 lines. <b>L3</b> multi-file, non-trivial, 100+ lines.</p></div>
-      <div><h4>Track A</h4><p>Simpler, since we control the issues: <b>Easy = 4</b>, <b>Hard = 8</b> points.</p></div>
-      <div><h4>Closed PRs</h4><p>Score <b>0</b>: it isn’t your fault if a maintainer never replies. Duplicate, plagiarised or low-effort PRs flagged by a mentor score <b>−5</b>.</p></div>
+      <div><h4>Track A</h4><p>Simpler, since we control the issues: <b>Easy = 4</b>, <b>Hard = 8</b> points. The PR must link its issue (“Closes #12”).</p></div>
+      <div><h4>What counts</h4><p>Opened <b>and</b> merged 1–28 Feb (IST), your own work, not your own repo. No cap on PRs. L3 in Track B needs two mentors.</p></div>
+      <div><h4>Closed PRs</h4><p>Score <b>0</b>. If the maintainer applied your change by hand, submit it with proof and a mentor may count it. Duplicate, plagiarised or low-effort PRs score <b>−5</b>.</p></div>
     </div>
   </div>
 </section>
@@ -226,12 +230,15 @@
   <div class="panel">
     <h2>Questions</h2>
     <details><summary>Who can take part?</summary><p>College students who want to start, or keep going, with open source. First-timers are welcome: the Git &amp; GitHub workshop before Day 1 is built for you.</p></details>
-    <details><summary>How do I register?</summary><p>On Unstop, from 12 Dec 2026 to 31 Jan 2027. Link your GitHub username when you sign up so your PRs can be tracked.</p></details>
+    <details><summary>How do I register?</summary><p>On Unstop, from 12 Dec 2026 to 31 Jan 2027. Then, from 25 Jan, <a href="/login">sign in here with GitHub</a> once. Your Unstop registration links itself when your emails match; if not, enter your Unstop ID on your dashboard.</p></details>
+    <details><summary>Is there a fee?</summary><p>A one-time registration fee applies, as shown on the <a class="js-register" href="#">Unstop listing</a>.</p></details>
     <details><summary>Is it online?</summary><p>Yes, all of it: issues, PR reviews, mentor sessions and the mini hackathon. We run it in February while college is off.</p></details>
-    <details><summary>Which orgs count for Track B?</summary><p>Any organisation on Google’s official published GSoC organisation lists for 2024, 2025 or 2026. If an org isn’t on those lists, contributions to it don’t count.</p></details>
-    <details><summary>Can I do both tracks?</summary><p>Track allocation happens during onboarding (25–31 Jan). The two leaderboards are kept separate.</p></details>
-    <details><summary>What if my PR gets closed without a review?</summary><p>A closed PR scores 0, not negative. Only PRs a mentor flags as duplicate, plagiarised or low-effort score −5.</p></details>
-    <details><summary>When do I get my points?</summary><p>After a mentor verifies the merge in the weekly review session. The leaderboard updates after each review pass.</p></details>
+    <details><summary>Which orgs count for Track B?</summary><p>Any organisation on Google’s official GSoC organisation lists for 2024, 2025 or 2026, on GitHub or GitLab. See the <a href="/orgs">eligible list</a>; the version published before 1 Feb is final. GitLab orgs need you to link GitLab on your dashboard.</p></details>
+    <details><summary>Can I do both tracks?</summary><p>Yes. You can score in both, and the two leaderboards stay separate: points never combine across them.</p></details>
+    <details><summary>What if my PR gets closed without a review?</summary><p>A closed PR scores 0, not negative. If the maintainer applied your change by hand instead of merging it, submit it with proof, such as the commit link, and a mentor may count it. Only PRs a mentor marks as duplicate, plagiarised or low-effort score −5.</p></details>
+    <details><summary>When do I get my points?</summary><p>After a mentor reviews the contribution. The leaderboard updates after each review pass, at least twice a week, and your dashboard shows the stage each contribution is at.</p></details>
+    <details><summary>What if I change my GitHub username?</summary><p>That’s fine. Points are tied to your GitHub account ID, not the username.</p></details>
+    <details><summary>What if I disagree with a decision?</summary><p>Raise a dispute from your dashboard by 7 Mar 2027 with links as evidence. Mentors check the logged decision, and the organising team’s decision is final. The full <a href="/rules">rulebook</a> has every rule.</p></details>
     <details><summary>What do I get at the end?</summary><p>Certificates for participants, and prizes for the top of each leaderboard. Results are announced around 14 March 2027.</p></details>
     <details><summary>Where does everything happen?</summary><p>On our Discord server: announcements, per-track channels, a PR review helpdesk, mentor AMAs, an auto-posted leaderboard and support tickets. Invites go out during onboarding.</p></details>
   </div>
@@ -250,9 +257,10 @@
       <p class="copy">© 2026 ABES Winter of Code. All rights reserved.</p>
     </div>
     <nav aria-label="Program"><h3>Program</h3><ul>
-      <li><a href="#tracks">Tracks</a></li><li><a href="#scoring">Scoring</a></li><li><a href="#timeline">Timeline</a></li><li><a href="#faq">FAQ</a></li></ul></nav>
+      <li><a href="#tracks">Tracks</a></li><li><a href="#scoring">Scoring</a></li><li><a href="#timeline">Timeline</a></li><li><a href="#faq">FAQ</a></li>
+      <li><a href="/rules">Rulebook</a></li><li><a href="/orgs">Eligible GSoC orgs</a></li><li><a href="/leaderboard">Leaderboard</a></li><li><a href="/dashboard">Dashboard</a></li></ul></nav>
     <nav aria-label="Community"><h3>Community</h3><ul>
-      <li><a class="js-register" href="#">Register</a></li><li><a class="js-discord" href="#">Discord</a></li><li><a href="#faq">Code of Conduct</a></li><li><a class="js-sponsor" href="#">Sponsor us</a></li></ul></nav>
+      <li><a class="js-register" href="#">Register</a></li><li><a class="js-discord" href="#">Discord</a></li><li><a href="/rules#conduct">Code of Conduct</a></li><li><a class="js-sponsor" href="#">Sponsor us</a></li></ul></nav>
     <nav aria-label="Social media"><h3>Social Media</h3><ul>
       <li><a data-social="linkedin" href="#">LinkedIn</a></li><li><a data-social="instagram" href="#">Instagram</a></li><li><a data-social="x" href="#">X</a></li><li><a data-social="github" href="#">GitHub</a></li></ul></nav>
   </div>

@@ -1,0 +1,3 @@
+{
+  "_readme": "PLACEHOLDER for the mentor coordinator. Orgs marked needs_review host their code outside github.com/gitlab.com. To make one scoreable, add its slug here with the GitHub or GitLab owners its contributors actually use, e.g. \"python-software-foundation\": {\"github\": [\"python\"]}, then run python3 scripts/build_orgs.py. You can also add a GitHub owner to any org, or fix a wrong one, the same way."
+}
