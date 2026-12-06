@@ -5,7 +5,7 @@
 insert into public.staff (user_id, role, name, assigned)
 select u.id, v.role::public.staff_role, v.name, v.assigned
   from (values
-    ('EVENT-LEAD-GITHUB-USERNAME',       'organiser', 'Event lead',          '{}'::text[]),
+    ('shreemsri',                         'organiser', 'Shreem',              '{}'::text[]),
     ('MENTOR-COORDINATOR-GITHUB-USERNAME','lead',      'Mentor coordinator',  '{}'::text[]),
     ('MENTOR-1-GITHUB-USERNAME',          'mentor',    'Mentor 1',            '{"python-software-foundation"}'::text[])
   ) as v (login, role, name, assigned)
