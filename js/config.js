@@ -13,10 +13,10 @@ window.AWOC = {
   supabaseAnonKey: "sb_publishable_lDHEsNKcU38oIdTrJDWDuQ_vb2v-hU1",   // the project's anon / publishable key
 
   social: {
-    linkedin: "#",
-    instagram: "#",
-    x: "#",
-    github: "#"
+    linkedin: "https://www.linkedin.com/company/abes-acm/",
+    linkedinAcmw: "https://www.linkedin.com/company/acm-w-abesec",
+    instagram: "#",   // PLACEHOLDER: not given yet; the link stays hidden while it's "#"
+    github: "https://github.com/acm-abes"
   },
 
   // The meadow photo behind the page, and where things are in it (in photo pixels).
