@@ -19,11 +19,11 @@ export function normalizeRepo(name) {
 
 export function readLocalMarkedFile() {
   if (!fs.existsSync(CONFIG_PATH)) {
-    return { includeSupabaseTrackedRepos: true, includeGSoCOrgs: false, repos: [] };
+    return { includeSupabaseTrackedRepos: false, includeGSoCOrgs: false, repos: [] };
   }
   const raw = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
   return {
-    includeSupabaseTrackedRepos: raw.includeSupabaseTrackedRepos !== false,
+    includeSupabaseTrackedRepos: !!raw.includeSupabaseTrackedRepos,
     includeGSoCOrgs: !!raw.includeGSoCOrgs,
     repos: Array.isArray(raw.repos) ? raw.repos.map(normalizeRepo).filter((r) => r.includes("/")) : [],
   };
@@ -31,7 +31,7 @@ export function readLocalMarkedFile() {
 
 export function writeLocalMarkedFile(next) {
   const clean = {
-    includeSupabaseTrackedRepos: next.includeSupabaseTrackedRepos !== false,
+    includeSupabaseTrackedRepos: !!next.includeSupabaseTrackedRepos,
     includeGSoCOrgs: !!next.includeGSoCOrgs,
     repos: [...new Set((next.repos ?? []).map(normalizeRepo).filter((r) => r.includes("/")))].sort(),
   };

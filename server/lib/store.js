@@ -33,17 +33,41 @@ function writeCache(cache) {
 export function saveUserActivityCache(userId, { participant, stats, repos, prs }) {
   const cache = readCache();
   if (participant) {
+    const prev = cache.participants[userId] || {};
     cache.participants[userId] = {
+      ...prev,
       user_id: userId,
-      github_login: participant.github_login,
-      unstop_id: participant.unstop_id ?? null,
-      email: participant.email ?? null,
-      tracks: participant.tracks ?? [],
+      github_id: participant.github_id ?? prev.github_id ?? null,
+      github_login: participant.github_login ?? prev.github_login ?? null,
+      name: participant.name !== undefined ? participant.name : (prev.name ?? null),
+      avatar_url: participant.avatar_url ?? prev.avatar_url ?? null,
+      unstop_id: participant.unstop_id !== undefined ? participant.unstop_id : (prev.unstop_id ?? null),
+      email: participant.email !== undefined ? participant.email : (prev.email ?? null),
+      tracks: participant.tracks !== undefined ? participant.tracks : (prev.tracks ?? []),
+      created_at: participant.created_at ?? prev.created_at ?? new Date().toISOString(),
     };
   }
   if (stats) cache.stats[userId] = stats;
   if (repos) cache.repos[userId] = repos;
   if (prs) cache.prs[userId] = prs;
+  writeCache(cache);
+}
+
+export function getUserActivityCache(userId) {
+  const cache = readCache();
+  return {
+    participant: cache.participants[userId] ?? null,
+    stats: cache.stats[userId] ?? null,
+    repos: cache.repos[userId] ?? [],
+    prs: cache.prs[userId] ?? [],
+  };
+}
+
+export function deleteUserActivityCache(userId) {
+  const cache = readCache();
+  delete cache.stats[userId];
+  delete cache.repos[userId];
+  delete cache.prs[userId];
   writeCache(cache);
 }
 
@@ -78,7 +102,7 @@ export async function loadActivitySnapshot(db) {
   if (db) {
     const [stRes, pRes, rRes, prRes] = await Promise.all([
       db.from("participant_github_stats").select("*"),
-      db.from("participants").select("user_id,github_login,unstop_id,email,tracks"),
+      db.from("participants").select("user_id,github_id,github_login,name,avatar_url,unstop_id,email,tracks,created_at"),
       db.from("participant_public_repos").select("*").order("stargazers_count", { ascending: false }),
       db.from("participant_github_prs").select("*").order("is_merged", { ascending: false }).order("created_at_gh", { ascending: false }),
     ]);

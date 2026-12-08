@@ -37,12 +37,13 @@
   <div id="tools" class="hide">
     <div class="tabs" role="tablist" aria-label="Sections">
       <button role="tab" aria-selected="true" data-p="queue">Review queue <span id="qCount"></span></button>
+      <button role="tab" aria-selected="false" data-p="participants">Participants <span id="pCount"></span></button>
+      <button role="tab" aria-selected="false" data-p="github">Allowed repos &amp; Export</button>
       <button role="tab" aria-selected="false" data-p="publish">Publish</button>
       <button role="tab" aria-selected="false" data-p="import">Unstop import</button>
       <button role="tab" aria-selected="false" data-p="links">Account links</button>
       <button role="tab" aria-selected="false" data-p="disputes">Disputes</button>
       <button role="tab" aria-selected="false" data-p="log">Decision log</button>
-      <button role="tab" aria-selected="false" data-p="github">GitHub &amp; Sheets</button>
     </div>
 
     <section class="box" data-panel="queue">
@@ -87,27 +88,104 @@
       <div class="scroll"><table class="table"><thead><tr><th>When</th><th>Mentor</th><th>Contribution</th><th>Outcome</th><th class="num">Points</th><th>Note</th></tr></thead><tbody id="log"></tbody></table></div>
     </section>
 
+    <section class="box hide" data-panel="participants">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h2 style="margin:0">Participants</h2>
+          <p class="small" id="pSummary" style="margin:4px 0 0">Loading…</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="pRefreshBtn" type="button">Refresh</button>
+      </div>
+      <div class="row" style="margin:14px 0">
+        <input class="input" id="pSearch" type="search" placeholder="Search @username, name, email, or Unstop ID">
+        <select class="input" id="pFilter" aria-label="Filter participants" style="width:auto">
+          <option value="all">All participants</option>
+          <option value="linked">Unstop linked</option>
+          <option value="unlinked">Waiting for Unstop</option>
+          <option value="merged">Has merged PRs</option>
+        </select>
+      </div>
+      <div class="note" id="pOut"></div>
+      <div class="scroll"><table class="table">
+        <thead><tr>
+          <th scope="col">Rank</th>
+          <th scope="col">Participant</th>
+          <th scope="col">Email / Unstop</th>
+          <th scope="col">Tracks</th>
+          <th scope="col" class="num">Allowed Repos</th>
+          <th scope="col" class="num">Public Repos</th>
+          <th scope="col" class="num">Raised</th>
+          <th scope="col" class="num">Merged</th>
+          <th scope="col">Actions</th>
+        </tr></thead>
+        <tbody id="pRows"><tr><td colspan="9" class="small">Loading…</td></tr></tbody>
+      </table></div>
+
+      <div class="card-r hide" id="pEditor" style="margin-top:20px">
+        <div class="row" style="justify-content:space-between">
+          <h3 id="peTitle" style="margin:0">Edit participant</h3>
+          <button class="btn btn-ghost btn-sm" id="pCloseEdit" type="button">Close</button>
+        </div>
+        <p class="small" id="peMeta" style="margin-top:6px"></p>
+        <form id="pEditForm" style="margin-top:12px">
+          <div class="grid2">
+            <label class="field"><span>Name</span><input class="input" id="peName"></label>
+            <label class="field"><span>Email</span><input class="input" id="peEmail" type="email"></label>
+            <label class="field"><span>Unstop ID</span><input class="input" id="peUnstop"></label>
+            <div class="field"><span>Tracks</span>
+              <div class="row" style="min-height:46px">
+                <label class="check"><input type="checkbox" id="peTrackA" value="A"> Track A</label>
+                <label class="check"><input type="checkbox" id="peTrackB" value="B"> Track B</label>
+              </div>
+            </div>
+            <label class="field"><span>Matched Allowed Repos Count</span><input class="input" id="peMatchedCount" type="number" min="0"></label>
+            <label class="field"><span>Public Repos Count</span><input class="input" id="pePublicRepos" type="number" min="0"></label>
+            <label class="field"><span>PRs Raised (Allowed Repos)</span><input class="input" id="peRaised" type="number" min="0"></label>
+            <label class="field"><span>PRs Merged (Allowed Repos)</span><input class="input" id="peMerged" type="number" min="0"></label>
+          </div>
+          <label class="field"><span>Matched Allowed Repos (comma-separated owner/repo)</span><input class="input mono" id="peMatchedRepos" placeholder="owner/repo1, owner/repo2"></label>
+          <div class="row">
+            <button class="btn btn-sm" id="peSaveBtn" type="submit">Save changes</button>
+            <button class="btn btn-ghost btn-sm" id="peSyncBtn" type="button">Re-sync from GitHub</button>
+            <button class="btn btn-ghost btn-sm" id="peDeleteBtn" type="button">Remove from leaderboard</button>
+          </div>
+        </form>
+        <div class="note" id="peOut"></div>
+        <div class="grid2" style="margin-top:16px">
+          <div>
+            <h4>Synced public repositories</h4>
+            <ul class="contribs small" id="peReposList"><li class="small">Loading…</li></ul>
+          </div>
+          <div>
+            <h4>Synced PRs</h4>
+            <ul class="contribs small" id="pePrsList"><li class="small">Loading…</li></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="box hide" data-panel="github">
-      <h2>GitHub activity, Excel &amp; Google Sheet</h2>
-      <p class="small">Checks every signed-in participant’s repositories against the marked repo list, calculates PRs raised &amp; merged, updates the live Google Sheet, and exports a 3-sheet Excel workbook.</p>
+      <h2>Allowed repos &amp; Export</h2>
+      <p class="small">Only repositories in the <b>Allowed repos</b> list below are calculated for PRs raised and merged on the leaderboard. Adding or removing repos updates the live list immediately.</p>
+
+      <h3 style="margin-top:18px">Allowed repo list</h3>
+      <form id="addRepoForm" class="row" style="margin:10px 0">
+        <input class="input" id="newRepoInput" placeholder="owner/repo or https://github.com/owner/repo" required>
+        <input class="input" id="newRepoLabel" placeholder="Label (optional, e.g. Sponsor)" style="max-width:220px">
+        <button class="btn btn-sm" type="submit" id="addRepoBtn">Add allowed repo</button>
+      </form>
+      <ul class="contribs small" id="markedRepoList"><li class="small">Loading allowed repos…</li></ul>
+      <div class="note" id="repoAdminOut"></div>
+
+      <h3 style="margin-top:26px">Excel &amp; Google Sheet sync</h3>
       <p class="small" id="ghSummary">Loading…</p>
       <div class="row" style="margin-top:12px">
         <button class="btn btn-sm" id="xlsxBtn" type="button">Download Excel (.xlsx)</button>
         <button class="btn btn-ghost btn-sm" id="sheetSyncBtn" type="button">Sync Google Sheet now</button>
-        <button class="btn btn-ghost btn-sm" id="syncAllGhBtn" type="button">Sync all participants &amp; Sheet</button>
+        <button class="btn btn-ghost btn-sm" id="syncAllGhBtn" type="button">Recalculate all participants &amp; Sheet</button>
         <a class="btn btn-ghost btn-sm hide" id="openSheetLink" href="#" target="_blank" rel="noopener">Open live Google Sheet</a>
       </div>
       <div class="note" id="ghAdminOut"></div>
-
-      <h3 style="margin-top:26px">Marked repo list</h3>
-      <p class="small">Only PRs raised and merged in these repositories (and participants’ matched forks) count toward the live GitHub PR leaderboard.</p>
-      <form id="addRepoForm" class="row" style="margin:10px 0">
-        <input class="input" id="newRepoInput" placeholder="owner/repo or https://github.com/owner/repo" required>
-        <button class="btn btn-sm" type="submit" id="addRepoBtn">Add repo</button>
-      </form>
-      <label class="check" style="margin-bottom:10px"><input type="checkbox" id="toggleGsoc"> Also count eligible GSoC orgs (from /orgs)</label>
-      <ul class="contribs small" id="markedRepoList"><li class="small">Loading marked repos…</li></ul>
-      <div class="note" id="repoAdminOut"></div>
     </section>
   </div>
 </main>

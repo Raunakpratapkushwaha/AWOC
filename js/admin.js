@@ -158,17 +158,211 @@ async function loadLog() {
     : '<tr><td colspan="6" class="small">No decisions yet.</td></tr>';
 }
 
-/* ---------- GitHub activity, Excel & Google Sheet ---------- */
-function renderMarkedReposList(repos = [], includeGSoC = false) {
-  $('#toggleGsoc').checked = !!includeGSoC;
-  $('#toggleGsoc').disabled = !lead;
+/* ---------- Participants monitoring & editing ---------- */
+let allParticipants = [];
+let activeParticipantId = null;
+
+function renderParticipantsTable() {
+  const q = ($('#pSearch').value || '').trim().toLowerCase().replace(/^@/, '');
+  const f = $('#pFilter').value || 'all';
+  const filtered = allParticipants.filter(p => {
+    if (f === 'linked' && !p.unstop_id) return false;
+    if (f === 'unlinked' && p.unstop_id) return false;
+    if (f === 'merged' && !(p.prs_merged_count > 0)) return false;
+    if (!q) return true;
+    return [p.github_login, p.name, p.email, p.unstop_id].some(v => String(v || '').toLowerCase().includes(q));
+  });
+
+  $('#pRows').innerHTML = filtered.length ? filtered.map(p => `<tr>
+      <td><span class="rank">${p.rank ?? '–'}</span></td>
+      <td><a href="https://github.com/${esc(p.github_login)}" target="_blank" rel="noopener">@${esc(p.github_login)}</a>${p.name ? `<br><span class="small">${esc(p.name)}</span>` : ''}</td>
+      <td class="small">${esc(p.email || '–')}<br>${p.unstop_id ? `<span class="chip ok">${esc(p.unstop_id)}</span>` : '<span class="chip warn">No Unstop</span>'}</td>
+      <td class="small">${(p.tracks || []).length ? esc(p.tracks.join(', ')) : '–'}</td>
+      <td class="num">${p.matched_repos_count ?? 0}</td>
+      <td class="num">${p.public_repos_count ?? 0}</td>
+      <td class="num">${p.prs_raised_count ?? 0}</td>
+      <td class="num"><b>${p.prs_merged_count ?? 0}</b></td>
+      <td><span class="row">
+        <button class="btn btn-ghost btn-sm js-p-edit" data-uid="${esc(p.user_id)}" type="button">Inspect / Edit</button>
+        <button class="btn btn-ghost btn-sm js-p-sync" data-uid="${esc(p.user_id)}" type="button" ${lead ? '' : 'disabled'}>Sync</button>
+      </span></td>
+    </tr>`).join('')
+    : '<tr><td colspan="9" class="small">No participants match.</td></tr>';
+
+  $$('.js-p-edit').forEach(b => b.addEventListener('click', () => openParticipantEditor(b.dataset.uid)));
+  $$('.js-p-sync').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true;
+    say($('#pOut'), 'Syncing participant from GitHub…');
+    try {
+      const res = await api(`/api/admin/participants/${encodeURIComponent(b.dataset.uid)}/sync`, { method: 'POST' });
+      if (res.unavailable) throw new Error('Start the Node.js server (npm start) to sync individual participants.');
+      say($('#pOut'), `Synced: ${res.data.stats.matched_repos_count ?? 0} allowed repos matched, ${res.data.stats.prs_raised_count} PRs raised, ${res.data.stats.prs_merged_count} PRs merged.`, 'ok');
+      await loadParticipantsAdmin();
+      if (activeParticipantId === b.dataset.uid) await openParticipantEditor(b.dataset.uid);
+    } catch (e) {
+      say($('#pOut'), esc(e.message), 'err');
+    }
+    b.disabled = !lead;
+  }));
+}
+
+async function openParticipantEditor(uid) {
+  activeParticipantId = uid;
+  $('#pEditor').classList.remove('hide');
+  say($('#peOut'), '');
+  $('#peReposList').innerHTML = '<li class="small">Loading…</li>';
+  $('#pePrsList').innerHTML = '<li class="small">Loading…</li>';
+
+  let detail = null;
+  try {
+    const res = await api(`/api/admin/participants/${encodeURIComponent(uid)}`);
+    if (!res.unavailable) detail = res.data;
+  } catch (e) {
+    say($('#peOut'), esc(e.message), 'err');
+  }
+  if (!detail) {
+    const [{ data: p }, { data: s }, { data: r }, { data: pr }] = await Promise.all([
+      sb.from('participants').select('*').eq('user_id', uid).maybeSingle(),
+      sb.from('participant_github_stats').select('*').eq('user_id', uid).maybeSingle(),
+      sb.from('participant_public_repos').select('*').eq('user_id', uid).order('stargazers_count', { ascending: false }),
+      sb.from('participant_github_prs').select('*').eq('user_id', uid).order('is_merged', { ascending: false }),
+    ]);
+    detail = { participant: p, stats: s, repos: r || [], prs: pr || [] };
+  }
+
+  const p = detail.participant || allParticipants.find(x => x.user_id === uid) || {};
+  const s = detail.stats || p;
+  $('#peTitle').textContent = `@${p.github_login || s.github_login || 'participant'}`;
+  $('#peMeta').textContent = `User ID: ${uid} · GitHub ID: ${p.github_id ?? s.github_id ?? '–'}${s.last_synced_at ? ' · Last synced ' + ist(s.last_synced_at) : ''}`;
+  $('#peName').value = p.name ?? s.name ?? '';
+  $('#peEmail').value = p.email ?? '';
+  $('#peUnstop').value = p.unstop_id ?? '';
+  $('#peTrackA').checked = (p.tracks || []).includes('A');
+  $('#peTrackB').checked = (p.tracks || []).includes('B');
+  $('#peMatchedCount').value = s.matched_repos_count ?? 0;
+  $('#pePublicRepos').value = s.public_repos_count ?? 0;
+  $('#peRaised').value = s.prs_raised_count ?? 0;
+  $('#peMerged').value = s.prs_merged_count ?? 0;
+  $('#peMatchedRepos').value = (s.matched_repos || []).join(', ');
+
+  for (const el of ['#peName', '#peEmail', '#peUnstop', '#peTrackA', '#peTrackB', '#peMatchedCount', '#pePublicRepos', '#peRaised', '#peMerged', '#peMatchedRepos']) {
+    $(el).disabled = !lead;
+  }
+  $('#peSaveBtn').disabled = !lead;
+  $('#peSyncBtn').disabled = !lead;
+  $('#peDeleteBtn').disabled = !lead;
+
+  $('#peReposList').innerHTML = (detail.repos || []).length
+    ? detail.repos.map(r => `<li><span class="row">${r.is_marked ? '<span class="chip ok">Allowed</span>' : ''}<a href="${esc(r.html_url)}" target="_blank" rel="noopener">${esc(r.full_name)}</a></span><span class="small">${r.stargazers_count ?? 0} ★${r.forked_from ? ` · forked from ${esc(r.forked_from)}` : ''}</span></li>`).join('')
+    : '<li class="small">No public repos synced.</li>';
+  $('#pePrsList').innerHTML = (detail.prs || []).length
+    ? detail.prs.map(pr => `<li><span class="row">${pr.is_marked ? '<span class="chip ok">Allowed</span>' : ''}<span class="chip ${pr.is_merged ? 'ok' : pr.state === 'open' ? 'warn' : ''}">${esc(pr.state)}</span><a href="${esc(pr.pr_url)}" target="_blank" rel="noopener">${esc(pr.title || short(pr.pr_url))}</a></span><span class="small">${esc(pr.repo_full_name)} #${pr.pr_number}</span></li>`).join('')
+    : '<li class="small">No PRs synced.</li>';
+  $('#pEditor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function loadParticipantsAdmin() {
+  try {
+    const res = await api('/api/admin/participants');
+    if (!res.unavailable && res.data) {
+      allParticipants = res.data.participants || [];
+    } else {
+      const [{ data: ps }, { data: gs }] = await Promise.all([
+        sb.from('participants').select('*').order('created_at'),
+        sb.from('participant_github_stats').select('*'),
+      ]);
+      const byU = new Map((gs || []).map(g => [g.user_id, g]));
+      allParticipants = (ps || []).map(p => ({ ...p, ...(byU.get(p.user_id) || {}), rank: null }));
+    }
+    const linked = allParticipants.filter(p => p.unstop_id).length;
+    const raised = allParticipants.reduce((a, p) => a + (p.prs_raised_count || 0), 0);
+    const merged = allParticipants.reduce((a, p) => a + (p.prs_merged_count || 0), 0);
+    $('#pCount').textContent = `(${allParticipants.length})`;
+    $('#pSummary').textContent = `${allParticipants.length} participants · ${linked} Unstop linked · ${raised} PRs raised · ${merged} PRs merged in allowed repos.`;
+    renderParticipantsTable();
+  } catch (e) {
+    say($('#pOut'), esc(e.message), 'err');
+  }
+}
+
+$('#pSearch').addEventListener('input', renderParticipantsTable);
+$('#pFilter').addEventListener('change', renderParticipantsTable);
+$('#pRefreshBtn').addEventListener('click', loadParticipantsAdmin);
+$('#pCloseEdit').addEventListener('click', () => { activeParticipantId = null; $('#pEditor').classList.add('hide'); });
+
+$('#pEditForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!activeParticipantId) return;
+  $('#peSaveBtn').disabled = true;
+  say($('#peOut'), 'Saving changes…');
+  try {
+    const tracks = [...($('#peTrackA').checked ? ['A'] : []), ...($('#peTrackB').checked ? ['B'] : [])];
+    const body = {
+      name: $('#peName').value.trim() || null,
+      email: $('#peEmail').value.trim() || null,
+      unstop_id: $('#peUnstop').value.trim() || null,
+      tracks,
+      matched_repos_count: Number($('#peMatchedCount').value || 0),
+      public_repos_count: Number($('#pePublicRepos').value || 0),
+      prs_raised_count: Number($('#peRaised').value || 0),
+      prs_merged_count: Number($('#peMerged').value || 0),
+      matched_repos: $('#peMatchedRepos').value.split(',').map(s => s.trim()).filter(Boolean),
+    };
+    const res = await api(`/api/admin/participants/${encodeURIComponent(activeParticipantId)}`, { method: 'PATCH', body });
+    if (res.unavailable) throw new Error('Start the Node.js server (npm start) to edit participant records.');
+    say($('#peOut'), 'Participant data updated (saved to DB, Excel, and Google Sheet).', 'ok');
+    await loadParticipantsAdmin();
+    await loadGitHubAdmin();
+  } catch (err) {
+    say($('#peOut'), esc(err.message), 'err');
+  }
+  $('#peSaveBtn').disabled = !lead;
+});
+
+$('#peSyncBtn').addEventListener('click', async () => {
+  if (!activeParticipantId) return;
+  $('#peSyncBtn').disabled = true;
+  say($('#peOut'), 'Re-syncing from GitHub against allowed repos…');
+  try {
+    const res = await api(`/api/admin/participants/${encodeURIComponent(activeParticipantId)}/sync`, { method: 'POST' });
+    if (res.unavailable) throw new Error('Start the Node.js server (npm start) to sync participants.');
+    say($('#peOut'), 'Re-synced from GitHub.', 'ok');
+    await loadParticipantsAdmin();
+    await openParticipantEditor(activeParticipantId);
+    await loadGitHubAdmin();
+  } catch (err) {
+    say($('#peOut'), esc(err.message), 'err');
+  }
+  $('#peSyncBtn').disabled = !lead;
+});
+
+$('#peDeleteBtn').addEventListener('click', async () => {
+  if (!activeParticipantId) return;
+  if (!confirm('Remove this participant’s GitHub stats from the leaderboard and exports?')) return;
+  $('#peDeleteBtn').disabled = true;
+  try {
+    const res = await api(`/api/admin/participants/${encodeURIComponent(activeParticipantId)}`, { method: 'DELETE' });
+    if (res.unavailable) throw new Error('Start the Node.js server (npm start) to remove participant stats.');
+    activeParticipantId = null;
+    $('#pEditor').classList.add('hide');
+    say($('#pOut'), 'Removed participant from leaderboard and exports.', 'ok');
+    await loadParticipantsAdmin();
+    await loadGitHubAdmin();
+  } catch (err) {
+    say($('#peOut'), esc(err.message), 'err');
+    $('#peDeleteBtn').disabled = !lead;
+  }
+});
+
+/* ---------- Allowed repos, Excel & Google Sheet ---------- */
+function renderMarkedReposList(repos = []) {
   $('#addRepoBtn').disabled = !lead;
   $('#markedRepoList').innerHTML = repos.length
     ? repos.map(r => `<li class="row" style="justify-content:space-between">
         <a href="https://github.com/${esc(r)}" target="_blank" rel="noopener" class="mono">${esc(r)}</a>
         <button class="btn btn-ghost btn-sm js-rm-repo" data-repo="${esc(r)}" type="button" ${lead ? '' : 'disabled'}>Remove</button>
       </li>`).join('')
-    : '<li class="small">No marked repos configured yet. Add one above.</li>';
+    : '<li class="small">No allowed repos added yet. Only repos added here are calculated on the leaderboard.</li>';
 
   $$('.js-rm-repo').forEach(btn => btn.addEventListener('click', async () => {
     const repo = btn.dataset.repo;
@@ -176,8 +370,8 @@ function renderMarkedReposList(repos = [], includeGSoC = false) {
     try {
       const res = await api(`/api/repos?repo=${encodeURIComponent(repo)}`, { method: 'DELETE' });
       if (!res.unavailable) {
-        renderMarkedReposList(res.data.repos, res.data.includeGSoCOrgs);
-        say($('#repoAdminOut'), `Removed ${esc(repo)}.`, 'ok');
+        renderMarkedReposList(res.data.repos);
+        say($('#repoAdminOut'), `Removed ${esc(repo)}. Click “Recalculate all participants & Sheet” to update counts.`, 'ok');
       } else {
         const { error } = await sb.from('marked_repos').update({ active: false }).eq('full_name', repo);
         if (error) throw error;
@@ -195,68 +389,61 @@ async function loadMarkedReposAdmin() {
   try {
     const res = await api('/api/repos');
     if (!res.unavailable && res.data) {
-      renderMarkedReposList(res.data.repos, res.data.includeGSoCOrgs);
+      renderMarkedReposList(res.data.repos);
       return;
     }
   } catch (_) {}
-  const [{ data: marked }, { data: tracked }, localCfg] = await Promise.all([
+  const [{ data: marked }, localCfg] = await Promise.all([
     sb.from('marked_repos').select('full_name').eq('active', true),
-    sb.from('tracked_repos').select('full_name').eq('active', true),
     fetch('/data/tracked-repos.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const set = new Set([
     ...(localCfg?.repos || []),
     ...(marked || []).map(x => x.full_name),
-    ...(tracked || []).map(x => x.full_name),
   ]);
-  renderMarkedReposList([...set].sort(), !!localCfg?.includeGSoCOrgs);
+  renderMarkedReposList([...set].sort());
 }
 
 $('#addRepoForm').addEventListener('submit', async e => {
   e.preventDefault();
   const repo = $('#newRepoInput').value.trim();
+  const label = $('#newRepoLabel').value.trim() || null;
   if (!repo) return;
   $('#addRepoBtn').disabled = true;
   try {
-    const res = await api('/api/repos', { method: 'POST', body: { repo } });
+    const res = await api('/api/repos', { method: 'POST', body: { repo, label } });
     if (!res.unavailable) {
-      renderMarkedReposList(res.data.repos, res.data.includeGSoCOrgs);
+      renderMarkedReposList(res.data.repos);
     } else {
       const clean = repo.replace(/^https?:\/\/(?:www\.)?github\.com\//i, '').replace(/\.git$/i, '').split('/').slice(0, 2).join('/').toLowerCase();
-      const { error } = await sb.from('marked_repos').upsert({ full_name: clean, active: true, added_by: me.user_id });
+      const { error } = await sb.from('marked_repos').upsert({ full_name: clean, label, active: true, added_by: me.user_id });
       if (error) throw error;
       await loadMarkedReposAdmin();
     }
     $('#newRepoInput').value = '';
-    say($('#repoAdminOut'), 'Repo added to the marked list.', 'ok');
+    $('#newRepoLabel').value = '';
+    say($('#repoAdminOut'), 'Allowed repo added. Click “Recalculate all participants & Sheet” to refresh scores.', 'ok');
   } catch (err) {
     say($('#repoAdminOut'), esc(err.message), 'err');
   }
   $('#addRepoBtn').disabled = !lead;
 });
 
-$('#toggleGsoc').addEventListener('change', async e => {
-  try {
-    const res = await api('/api/repos', { method: 'POST', body: { includeGSoCOrgs: e.target.checked } });
-    if (res.unavailable) {
-      say($('#repoAdminOut'), 'Start the Node.js server (or edit data/tracked-repos.json) to persist the GSoC org toggle.', 'warn');
-      return;
-    }
-    renderMarkedReposList(res.data.repos, res.data.includeGSoCOrgs);
-    say($('#repoAdminOut'), `GSoC orgs matching ${e.target.checked ? 'enabled' : 'disabled'}.`, 'ok');
-  } catch (err) {
-    say($('#repoAdminOut'), esc(err.message), 'err');
-  }
-});
-
 async function loadGitHubAdmin() {
-  const { data } = await sb.from('participant_github_stats').select('*');
-  const rows = data || [];
+  let rows = [];
+  try {
+    const res = await api('/api/admin/participants');
+    if (!res.unavailable && res.data) rows = res.data.participants || [];
+  } catch (_) {}
+  if (!rows.length) {
+    const { data } = await sb.from('participant_github_stats').select('*');
+    rows = data || [];
+  }
   const repos = rows.reduce((a, r) => a + (r.public_repos_count || 0), 0);
   const matched = rows.reduce((a, r) => a + (r.matched_repos_count || 0), 0);
   const raised = rows.reduce((a, r) => a + (r.prs_raised_count || 0), 0);
   const merged = rows.reduce((a, r) => a + (r.prs_merged_count || 0), 0);
-  $('#ghSummary').textContent = `${rows.length} synced participants · ${matched} marked repos matched (${repos} public repos) · ${raised} PRs raised · ${merged} PRs merged.`;
+  $('#ghSummary').textContent = `${rows.length} participants · ${matched} allowed repos matched (${repos} public repos) · ${raised} PRs raised · ${merged} PRs merged.`;
   $('#sheetSyncBtn').disabled = !lead;
   $('#syncAllGhBtn').disabled = !lead;
   if (C.googleSheetUrl && C.googleSheetUrl !== '#') {
@@ -323,6 +510,7 @@ $('#syncAllGhBtn').addEventListener('click', async () => {
     const r = res.unavailable ? await call('sync-github', { all: true }) : res.data;
     say($('#ghAdminOut'), `Synced ${r.syncedCount} participants. Google Sheet: ${r.sheet?.synced ? 'updated' : esc(r.sheet?.reason || 'skipped')}.`, 'ok');
     loadGitHubAdmin();
+    loadParticipantsAdmin();
   } catch (e) {
     say($('#ghAdminOut'), esc(e.message), 'err');
   }
@@ -346,6 +534,6 @@ async function main() {
     $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
     $$('[data-panel]').forEach(p => p.classList.toggle('hide', p.dataset.panel !== b.dataset.p));
   }));
-  loadQueue(); loadPublish(); loadImport(); loadLinks(); loadDisputes(); loadLog(); loadGitHubAdmin();
+  loadQueue(); loadParticipantsAdmin(); loadPublish(); loadImport(); loadLinks(); loadDisputes(); loadLog(); loadGitHubAdmin();
 }
 main();

@@ -9,7 +9,7 @@ import {
   writeLocalMarkedFile,
 } from "./lib/markedRepos.js";
 import { syncGoogleSheet } from "./lib/sheets.js";
-import { loadAllGitHubStats } from "./lib/store.js";
+import { deleteUserActivityCache, getUserActivityCache, loadActivitySnapshot, loadAllGitHubStats, saveUserActivityCache } from "./lib/store.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -115,9 +115,8 @@ app.get("/api/repos", async (_req, res, next) => {
 
 app.post("/api/repos", async (req, res, next) => {
   try {
-    const { user } = await requireStaff(req, ["lead", "organiser"]);
-    const db = getSupabaseAdmin();
-    if (!db) return res.status(500).json({ error: "SUPABASE_SERVICE_ROLE_KEY is not set in .env" });
+    const { user, token } = await requireStaff(req, ["lead", "organiser"]);
+    const db = getSupabaseAdmin() || getSupabaseForToken(token);
 
     const repo = req.body?.repo ? normalizeRepo(req.body.repo) : "";
     if (req.body?.repo && !repo.includes("/")) {
@@ -128,12 +127,17 @@ app.post("/api/repos", async (req, res, next) => {
     if (typeof req.body?.includeGSoCOrgs === "boolean") {
       fileCfg.includeGSoCOrgs = req.body.includeGSoCOrgs;
     }
+    if (typeof req.body?.includeSupabaseTrackedRepos === "boolean") {
+      fileCfg.includeSupabaseTrackedRepos = req.body.includeSupabaseTrackedRepos;
+    }
     if (repo) {
       if (!fileCfg.repos.includes(repo)) fileCfg.repos.push(repo);
-      const { error } = await db
-        .from("marked_repos")
-        .upsert({ full_name: repo, label: req.body?.label || null, active: true, added_by: user.id });
-      if (error && !/does not exist/i.test(error.message)) throw error;
+      if (db) {
+        const { error } = await db
+          .from("marked_repos")
+          .upsert({ full_name: repo, label: req.body?.label || null, active: true, added_by: user.id });
+        if (error && !/schema cache|does not exist/i.test(error.message)) throw error;
+      }
     }
     try {
       writeLocalMarkedFile(fileCfg);
@@ -150,9 +154,8 @@ app.post("/api/repos", async (req, res, next) => {
 
 app.delete("/api/repos", async (req, res, next) => {
   try {
-    await requireStaff(req, ["lead", "organiser"]);
-    const db = getSupabaseAdmin();
-    if (!db) return res.status(500).json({ error: "SUPABASE_SERVICE_ROLE_KEY is not set in .env" });
+    const { token } = await requireStaff(req, ["lead", "organiser"]);
+    const db = getSupabaseAdmin() || getSupabaseForToken(token);
 
     const repo = normalizeRepo(req.body?.repo || req.query?.repo);
     if (!repo.includes("/")) return res.status(400).json({ error: "Missing owner/repo." });
@@ -165,11 +168,256 @@ app.delete("/api/repos", async (req, res, next) => {
       // Ignore on read-only serverless fs
     }
 
-    const { error } = await db.from("marked_repos").update({ active: false }).eq("full_name", repo);
-    if (error && !/does not exist/i.test(error.message)) throw error;
+    if (db) {
+      const { error } = await db.from("marked_repos").update({ active: false }).eq("full_name", repo);
+      if (error && !/schema cache|does not exist/i.test(error.message)) throw error;
+    }
 
     const updated = await loadMarkedRepoConfig(db);
     res.json({ ok: true, ...updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ---------- Admin participant monitoring & editing ---------- */
+app.get("/api/admin/participants", async (req, res, next) => {
+  try {
+    const { token } = await requireStaff(req, ["mentor", "lead", "organiser"]);
+    const db = getSupabaseAdmin() || getSupabaseForToken(token);
+    const [snap, marked] = await Promise.all([loadActivitySnapshot(db), loadMarkedRepoConfig(db)]);
+
+    const statsByUser = new Map(snap.stats.map((s) => [s.user_id, s]));
+    const partByUser = new Map(snap.participants.map((p) => [p.user_id, p]));
+    const allIds = new Set([...statsByUser.keys(), ...partByUser.keys()]);
+
+    const rankedStats = rankStats(snap.stats);
+    const rankByUser = new Map(rankedStats.map((r) => [r.user_id, r.rank]));
+
+    const participants = [...allIds].map((uid) => {
+      const p = partByUser.get(uid) || {};
+      const s = statsByUser.get(uid) || {};
+      return {
+        user_id: uid,
+        rank: rankByUser.get(uid) ?? null,
+        github_id: p.github_id ?? s.github_id ?? null,
+        github_login: p.github_login ?? s.github_login ?? "",
+        name: p.name ?? s.name ?? null,
+        avatar_url: p.avatar_url ?? s.avatar_url ?? null,
+        email: p.email ?? null,
+        unstop_id: p.unstop_id ?? null,
+        tracks: Array.isArray(p.tracks) ? p.tracks : [],
+        public_repos_count: s.public_repos_count ?? 0,
+        matched_repos_count: s.matched_repos_count ?? 0,
+        matched_repos: Array.isArray(s.matched_repos) ? s.matched_repos : [],
+        prs_raised_count: s.prs_raised_count ?? 0,
+        prs_merged_count: s.prs_merged_count ?? 0,
+        last_synced_at: s.last_synced_at ?? null,
+        created_at: p.created_at ?? null,
+      };
+    });
+
+    participants.sort((a, b) => {
+      if (a.rank != null && b.rank != null) return a.rank - b.rank;
+      if (a.rank != null) return -1;
+      if (b.rank != null) return 1;
+      return String(a.github_login).localeCompare(String(b.github_login));
+    });
+
+    res.json({ participants, markedRepos: marked.repos });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/admin/participants/:userId", async (req, res, next) => {
+  try {
+    const { token } = await requireStaff(req, ["mentor", "lead", "organiser"]);
+    const db = getSupabaseAdmin() || getSupabaseForToken(token);
+    const uid = req.params.userId;
+    const cached = getUserActivityCache(uid);
+
+    let participant = cached.participant;
+    let stats = cached.stats;
+    let repos = cached.repos;
+    let prs = cached.prs;
+    let contributions = [];
+
+    if (db) {
+      const [pRes, sRes, rRes, prRes, cRes] = await Promise.all([
+        db.from("participants").select("*").eq("user_id", uid).maybeSingle(),
+        db.from("participant_github_stats").select("*").eq("user_id", uid).maybeSingle(),
+        db.from("participant_public_repos").select("*").eq("user_id", uid).order("stargazers_count", { ascending: false }),
+        db.from("participant_github_prs").select("*").eq("user_id", uid).order("is_merged", { ascending: false }).order("created_at_gh", { ascending: false }),
+        db.from("contributions").select("id,track,url,title,repo,stage,points,created_at").eq("user_id", uid).order("created_at", { ascending: false }),
+      ]);
+      if (!pRes.error && pRes.data) participant = pRes.data;
+      if (!sRes.error && sRes.data) stats = sRes.data;
+      if (!rRes.error && Array.isArray(rRes.data)) repos = rRes.data;
+      if (!prRes.error && Array.isArray(prRes.data)) prs = prRes.data;
+      if (!cRes.error && Array.isArray(cRes.data)) contributions = cRes.data;
+    }
+
+    if (!participant && !stats) return res.status(404).json({ error: "Participant not found." });
+    res.json({ participant, stats, repos, prs, contributions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.patch("/api/admin/participants/:userId", async (req, res, next) => {
+  try {
+    const { token } = await requireStaff(req, ["lead", "organiser"]);
+    const db = getSupabaseAdmin() || getSupabaseForToken(token);
+    const uid = req.params.userId;
+    const body = req.body || {};
+    const cached = getUserActivityCache(uid);
+
+    let currentP = cached.participant;
+    let currentS = cached.stats;
+    if (db) {
+      const [pRes, sRes] = await Promise.all([
+        db.from("participants").select("*").eq("user_id", uid).maybeSingle(),
+        db.from("participant_github_stats").select("*").eq("user_id", uid).maybeSingle(),
+      ]);
+      if (!pRes.error && pRes.data) currentP = pRes.data;
+      if (!sRes.error && sRes.data) currentS = sRes.data;
+    }
+
+    if (!currentP && !currentS) return res.status(404).json({ error: "Participant not found." });
+
+    const cleanInt = (v, fallback) => {
+      if (v === undefined || v === null || v === "") return fallback;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) throw Object.assign(new Error("Counts must be non-negative numbers."), { status: 400 });
+      return Math.floor(n);
+    };
+
+    const nextTracks = Array.isArray(body.tracks)
+      ? [...new Set(body.tracks.filter((t) => t === "A" || t === "B"))]
+      : (currentP?.tracks ?? []);
+    const nextName = body.name !== undefined ? (String(body.name).trim() || null) : (currentP?.name ?? currentS?.name ?? null);
+    const nextEmail = body.email !== undefined ? (String(body.email).trim().toLowerCase() || null) : (currentP?.email ?? null);
+    const nextUnstop = body.unstop_id !== undefined ? (String(body.unstop_id).trim() || null) : (currentP?.unstop_id ?? null);
+
+    const nextMatchedRepos = Array.isArray(body.matched_repos)
+      ? [...new Set(body.matched_repos.map(normalizeRepo).filter((r) => r.includes("/")))]
+      : typeof body.matched_repos === "string"
+        ? [...new Set(body.matched_repos.split(",").map(normalizeRepo).filter((r) => r.includes("/")))]
+        : (currentS?.matched_repos ?? []);
+
+    const nextStats = {
+      user_id: uid,
+      github_id: currentP?.github_id ?? currentS?.github_id ?? 0,
+      github_login: currentP?.github_login ?? currentS?.github_login ?? "",
+      name: nextName,
+      avatar_url: currentP?.avatar_url ?? currentS?.avatar_url ?? null,
+      public_repos_count: cleanInt(body.public_repos_count, currentS?.public_repos_count ?? 0),
+      matched_repos_count: body.matched_repos_count !== undefined
+        ? cleanInt(body.matched_repos_count, nextMatchedRepos.length)
+        : (body.matched_repos !== undefined ? nextMatchedRepos.length : (currentS?.matched_repos_count ?? 0)),
+      matched_repos: nextMatchedRepos,
+      prs_raised_count: cleanInt(body.prs_raised_count, currentS?.prs_raised_count ?? 0),
+      prs_merged_count: cleanInt(body.prs_merged_count, currentS?.prs_merged_count ?? 0),
+      last_synced_at: currentS?.last_synced_at ?? new Date().toISOString(),
+    };
+
+    const nextParticipant = {
+      ...(currentP || {}),
+      user_id: uid,
+      github_id: nextStats.github_id,
+      github_login: nextStats.github_login,
+      name: nextName,
+      email: nextEmail,
+      unstop_id: nextUnstop,
+      tracks: nextTracks,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (db && currentP) {
+      const { error: pErr } = await db
+        .from("participants")
+        .update({ name: nextName, email: nextEmail, unstop_id: nextUnstop, tracks: nextTracks, updated_at: nextParticipant.updated_at })
+        .eq("user_id", uid);
+      if (pErr) {
+        if (pErr.code === "23505") return res.status(409).json({ error: "That Unstop ID is already linked to another participant." });
+        throw pErr;
+      }
+    }
+
+    if (db) {
+      const { error: sErr } = await db.from("participant_github_stats").upsert(nextStats, { onConflict: "user_id" });
+      if (sErr && /matched_repos/i.test(sErr.message)) {
+        const { matched_repos_count: _c, matched_repos: _r, ...legacy } = nextStats;
+        const { error: sErr2 } = await db.from("participant_github_stats").upsert(legacy, { onConflict: "user_id" });
+        if (sErr2 && !/schema cache|does not exist/i.test(sErr2.message)) throw sErr2;
+      } else if (sErr && !/schema cache|does not exist/i.test(sErr.message)) {
+        throw sErr;
+      }
+    }
+
+    saveUserActivityCache(uid, { participant: nextParticipant, stats: nextStats });
+    const [excel, sheet] = await Promise.all([
+      writeExcelToDisk(db).catch((e) => ({ error: e.message })),
+      syncGoogleSheet(db).catch((e) => ({ synced: false, reason: e.message })),
+    ]);
+
+    res.json({ ok: true, participant: nextParticipant, stats: nextStats, excel, sheet });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/admin/participants/:userId/sync", async (req, res, next) => {
+  try {
+    const { token } = await requireStaff(req, ["lead", "organiser"]);
+    const db = getSupabaseAdmin() || getSupabaseForToken(token);
+    const uid = req.params.userId;
+    const cached = getUserActivityCache(uid);
+
+    let participant = cached.participant;
+    if (db) {
+      const { data } = await db.from("participants").select("*").eq("user_id", uid).maybeSingle();
+      if (data) participant = data;
+      else if (!participant) {
+        const { data: st } = await db.from("participant_github_stats").select("*").eq("user_id", uid).maybeSingle();
+        if (st) participant = st;
+      }
+    }
+    if (!participant?.github_login) return res.status(404).json({ error: "Participant GitHub login not found." });
+
+    const result = await syncParticipantGitHub(db, participant);
+    const [excel, sheet] = await Promise.all([
+      writeExcelToDisk(db).catch((e) => ({ error: e.message })),
+      syncGoogleSheet(db).catch((e) => ({ synced: false, reason: e.message })),
+    ]);
+
+    res.json({ ok: true, stats: result.stats, repos: result.repos, prs: result.prs, excel, sheet });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete("/api/admin/participants/:userId", async (req, res, next) => {
+  try {
+    const { token } = await requireStaff(req, ["lead", "organiser"]);
+    const db = getSupabaseAdmin() || getSupabaseForToken(token);
+    const uid = req.params.userId;
+
+    if (db) {
+      for (const tbl of ["participant_github_prs", "participant_public_repos", "participant_github_stats"]) {
+        const { error } = await db.from(tbl).delete().eq("user_id", uid);
+        if (error && !/schema cache|does not exist/i.test(error.message)) throw error;
+      }
+    }
+    deleteUserActivityCache(uid);
+
+    const [excel, sheet] = await Promise.all([
+      writeExcelToDisk(db).catch((e) => ({ error: e.message })),
+      syncGoogleSheet(db).catch((e) => ({ synced: false, reason: e.message })),
+    ]);
+
+    res.json({ ok: true, excel, sheet });
   } catch (err) {
     next(err);
   }
@@ -273,28 +521,31 @@ app.post("/api/sync-all", async (req, res, next) => {
   try {
     const cronSecret = getEnv("CRON_SECRET");
     const hasCron = cronSecret && req.headers["x-cron-secret"] === cronSecret;
-    if (!hasCron) await requireStaff(req, ["lead", "organiser"]);
+    const staffAuth = hasCron ? null : await requireStaff(req, ["lead", "organiser"]);
 
-    const db = getSupabaseAdmin();
-    if (!db) return res.status(500).json({ error: "SUPABASE_SERVICE_ROLE_KEY is not set in .env" });
-
+    const db = getSupabaseAdmin() || (staffAuth ? getSupabaseForToken(staffAuth.token) : null);
     const markedConfig = await loadMarkedRepoConfig(db);
-    const { data: allParticipants, error } = await db
-      .from("participants")
-      .select("user_id,github_id,github_login,name,avatar_url")
-      .order("created_at", { ascending: true });
-    if (error) throw error;
+
+    const snap = await loadActivitySnapshot(db);
+    const byUser = new Map();
+    for (const s of snap.stats) {
+      if (s.github_login) byUser.set(s.user_id, { user_id: s.user_id, github_id: s.github_id, github_login: s.github_login, name: s.name, avatar_url: s.avatar_url });
+    }
+    for (const p of snap.participants) {
+      if (p.github_login) byUser.set(p.user_id, { ...(byUser.get(p.user_id) || {}), ...p });
+    }
+    const allParticipants = [...byUser.values()];
 
     let syncedCount = 0;
     const errors = [];
-    for (const p of allParticipants ?? []) {
+    for (const p of allParticipants) {
       try {
         await syncParticipantGitHub(db, p, { markedConfig });
         syncedCount++;
       } catch (e) {
         errors.push({ login: p.github_login, error: e.message });
       }
-      if ((allParticipants ?? []).length > 5) await sleep(2200);
+      if (allParticipants.length > 5) await sleep(2200);
     }
 
     const [excel, sheet] = await Promise.all([

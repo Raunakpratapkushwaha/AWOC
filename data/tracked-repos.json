@@ -1,7 +1,5 @@
 {
-  "includeSupabaseTrackedRepos": true,
+  "includeSupabaseTrackedRepos": false,
   "includeGSoCOrgs": false,
-  "repos": [
-    "acm-abes/awoc-2027"
-  ]
+  "repos": []
 }
