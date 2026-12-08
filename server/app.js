@@ -202,8 +202,8 @@ app.get("/api/leaderboard", async (req, res, next) => {
         statsByUser: Object.fromEntries(ranked.map((r) => [r.user_id, r])),
       },
       tracks: {
-        A: { top10: trackA.slice(0, 10), total: trackA.length, mine: user ? trackA.find((r) => r.user_id === user.id) ?? null : null },
-        B: { top10: trackB.slice(0, 10), total: trackB.length, mine: user ? trackB.find((r) => r.user_id === user.id) ?? null : null },
+        A: { top10: trackA.slice(0, 10), rows: trackA, total: trackA.length, mine: user ? trackA.find((r) => r.user_id === user.id) ?? null : null },
+        B: { top10: trackB.slice(0, 10), rows: trackB, total: trackB.length, mine: user ? trackB.find((r) => r.user_id === user.id) ?? null : null },
         publishedAt: !pubRes.error ? (pubRes.data?.[0]?.published_at ?? null) : null,
       },
       markedRepos: marked.repos,

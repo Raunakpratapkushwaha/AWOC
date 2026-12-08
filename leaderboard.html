@@ -31,11 +31,20 @@
 
 <main class="wrap">
   <h1 class="page-title">Leaderboard</h1>
-  <p class="lede">Top 10 participants and your own live rank. GitHub activity checks each participant’s repositories against the marked repo list, calculates PRs raised and merged, and ranks live on sync.</p>
-  <div class="tabs" role="tablist" aria-label="Leaderboard view">
-    <button role="tab" aria-selected="true" data-t="G">Live GitHub PRs</button>
-    <button role="tab" aria-selected="false" data-t="A">Track A · Sponsor &amp; Campus</button>
-    <button role="tab" aria-selected="false" data-t="B">Track B · GSoC</button>
+  <p class="lede">Two tracks, two leaderboards: points never combine across them. Live GitHub PRs track repositories against the marked repo list and calculate PRs raised &amp; merged on sync; official points update after mentor verification.</p>
+
+  <div class="row" style="justify-content:space-between;margin-bottom:14px">
+    <div class="tabs" role="tablist" aria-label="Leaderboard view" style="margin-bottom:0">
+      <button role="tab" aria-selected="true" data-t="G">Live GitHub PRs</button>
+      <button role="tab" aria-selected="false" data-t="A">Track A · Sponsor &amp; Campus</button>
+      <button role="tab" aria-selected="false" data-t="B">Track B · GSoC</button>
+    </div>
+    <div class="row">
+      <select class="input" id="modeSel" aria-label="Scoring mode" style="width:auto;min-height:38px;padding:6px 12px">
+        <option value="live">Live (includes GitHub sync)</option>
+        <option value="verified">Official (mentor-verified only)</option>
+      </select>
+    </div>
   </div>
 
   <section class="box" id="myRankBox">
@@ -49,12 +58,18 @@
 
   <section class="box">
     <div class="row" style="justify-content:space-between">
-      <h2 style="margin:0" id="boardTitle">Top 10 · Live GitHub PRs</h2>
-      <p class="small" id="when" style="margin:0"></p>
+      <div>
+        <h2 style="margin:0" id="boardTitle">Top 10 · Live GitHub PRs</h2>
+        <p class="small" id="when" style="margin:4px 0 0"></p>
+      </div>
+      <div class="row">
+        <input class="input" id="searchInput" type="search" placeholder="Search @username" aria-label="Search participant" style="width:200px;min-height:38px;padding:6px 12px">
+        <button class="btn btn-ghost btn-sm" id="limitBtn" type="button">Show all</button>
+      </div>
     </div>
     <p class="small" id="markedInfo" style="margin-top:8px"></p>
     <div class="scroll" style="margin-top:14px"><table class="table">
-      <thead id="thead"><tr><th scope="col">Rank</th><th scope="col">Participant</th><th scope="col" class="num">Marked Repos</th><th scope="col" class="num">Public Repos</th><th scope="col" class="num">PRs Raised</th><th scope="col" class="num">PRs Merged</th></tr></thead>
+      <thead id="thead"><tr><th scope="col">Rank</th><th scope="col">Participant</th><th scope="col" class="num">Matched Repos</th><th scope="col" class="num">Public Repos</th><th scope="col" class="num">PRs Raised</th><th scope="col" class="num">PRs Merged</th></tr></thead>
       <tbody id="rows"><tr><td colspan="6" class="small">Loading…</td></tr></tbody>
     </table></div>
   </section>
