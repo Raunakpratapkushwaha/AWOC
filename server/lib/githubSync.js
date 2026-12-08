@@ -1,5 +1,6 @@
 import { getEnv, getWindowConfig } from "./config.js";
 import { isMarkedRepo, loadMarkedRepoConfig } from "./markedRepos.js";
+import { saveUserActivityCache } from "./store.js";
 
 async function ghFetch(path, token) {
   const headers = {
@@ -220,15 +221,30 @@ export async function syncParticipantGitHub(db, participant, opts = {}) {
     last_synced_at: nowIso,
   };
 
-  if (db) {
-    await upsertStatsRow(db, statsRow);
-    const { error: delRepoErr } = await db.from("participant_public_repos").delete().eq("user_id", participant.user_id);
-    if (delRepoErr) throw delRepoErr;
-    await insertChunked(db, "participant_public_repos", repoRows, ["forked_from", "is_marked"]);
+  // Always persist to local cache so leaderboard & Excel work even before DB migrations/service key
+  if (opts.persistCache !== false) {
+    saveUserActivityCache(participant.user_id, {
+      participant,
+      stats: statsRow,
+      repos: repoRows,
+      prs: allPrRows,
+    });
+  }
 
-    const { error: delPrErr } = await db.from("participant_github_prs").delete().eq("user_id", participant.user_id);
-    if (delPrErr) throw delPrErr;
-    await insertChunked(db, "participant_github_prs", allPrRows, ["is_marked"]);
+  if (db) {
+    try {
+      await upsertStatsRow(db, statsRow);
+      const { error: delRepoErr } = await db.from("participant_public_repos").delete().eq("user_id", participant.user_id);
+      if (delRepoErr) throw delRepoErr;
+      await insertChunked(db, "participant_public_repos", repoRows, ["forked_from", "is_marked"]);
+
+      const { error: delPrErr } = await db.from("participant_github_prs").delete().eq("user_id", participant.user_id);
+      if (delPrErr) throw delPrErr;
+      await insertChunked(db, "participant_github_prs", allPrRows, ["is_marked"]);
+    } catch (e) {
+      // Do not fail sync if Supabase tables haven't been migrated yet
+      if (!/schema cache|does not exist/i.test(String(e?.message ?? ""))) throw e;
+    }
   }
 
   return {

@@ -146,10 +146,10 @@ async function loadAll() {
     sb.from('publishes').select('published_at').order('published_at', { ascending: false }).limit(1),
     fetch('/data/tracked-repos.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
-  if (ghErr || lbErr) {
-    when.textContent = 'Couldn’t load the leaderboard: ' + (ghErr?.message || lbErr?.message);
+  if (lbErr) {
+    when.textContent = 'Couldn’t load the leaderboard: ' + lbErr.message;
   } else {
-    ghList = gh || [];
+    ghList = (!ghErr && Array.isArray(gh)) ? gh : [];
     ghByUser = new Map(ghList.map(r => [r.user_id, r]));
     trackData = { A: [], B: [] };
     for (const r of lb || []) trackData[r.track].push(r);

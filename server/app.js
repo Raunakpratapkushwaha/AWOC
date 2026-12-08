@@ -1,5 +1,5 @@
 import express from "express";
-import { getEnv, getSupabaseAdmin, getSupabasePublic, getWindowConfig } from "./lib/config.js";
+import { getEnv, getSupabaseAdmin, getSupabaseForToken, getSupabasePublic, getWindowConfig } from "./lib/config.js";
 import { generateExcelBuffer, writeExcelToDisk } from "./lib/excel.js";
 import { syncParticipantGitHub } from "./lib/githubSync.js";
 import {
@@ -9,6 +9,7 @@ import {
   writeLocalMarkedFile,
 } from "./lib/markedRepos.js";
 import { syncGoogleSheet } from "./lib/sheets.js";
+import { loadAllGitHubStats } from "./lib/store.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -27,22 +28,22 @@ async function getOptionalUser(req) {
   if (!client) return null;
   const { data, error } = await client.auth.getUser(token);
   if (error || !data?.user) return null;
-  return data.user;
+  return { user: data.user, token };
 }
 
 async function requireUser(req) {
-  const user = await getOptionalUser(req);
-  if (!user) {
+  const res = await getOptionalUser(req);
+  if (!res) {
     const err = new Error("Please sign in again.");
     err.status = 401;
     throw err;
   }
-  return user;
+  return res;
 }
 
 async function requireStaff(req, allowedRoles = ["mentor", "lead", "organiser"]) {
-  const user = await requireUser(req);
-  const db = getSupabaseAdmin() || getReadClient();
+  const { user, token } = await requireUser(req);
+  const db = getSupabaseAdmin() || getSupabaseForToken(token) || getReadClient();
   const { data, error } = await db.from("staff").select("role").eq("user_id", user.id).maybeSingle();
   if (error) throw error;
   if (!data || !allowedRoles.includes(data.role)) {
@@ -50,7 +51,7 @@ async function requireStaff(req, allowedRoles = ["mentor", "lead", "organiser"])
     err.status = 403;
     throw err;
   }
-  return { user, role: data.role };
+  return { user, token, role: data.role };
 }
 
 function rankStats(rows) {
@@ -177,24 +178,21 @@ app.delete("/api/repos", async (req, res, next) => {
 app.get("/api/leaderboard", async (req, res, next) => {
   try {
     const db = getReadClient();
-    if (!db) return res.status(500).json({ error: "Supabase credentials are not configured in .env" });
-
-    const [user, marked, statsRes, lbRes, pubRes] = await Promise.all([
+    const [authRes, marked, statsRows, lbRes, pubRes] = await Promise.all([
       getOptionalUser(req),
       loadMarkedRepoConfig(db),
-      db.from("participant_github_stats").select("*"),
-      db.from("leaderboard").select("*").order("rank"),
-      db.from("publishes").select("published_at").order("published_at", { ascending: false }).limit(1),
+      loadAllGitHubStats(db),
+      db ? db.from("leaderboard").select("*").order("rank") : Promise.resolve({ data: [] }),
+      db ? db.from("publishes").select("published_at").order("published_at", { ascending: false }).limit(1) : Promise.resolve({ data: [] }),
     ]);
 
-    if (statsRes.error) throw statsRes.error;
-    if (lbRes.error) throw lbRes.error;
-
-    const ranked = rankStats(statsRes.data ?? []);
+    const user = authRes?.user ?? null;
+    const ranked = rankStats(statsRows ?? []);
     const mineGithub = user ? ranked.find((r) => r.user_id === user.id) ?? null : null;
 
-    const trackA = (lbRes.data ?? []).filter((r) => r.track === "A");
-    const trackB = (lbRes.data ?? []).filter((r) => r.track === "B");
+    const lbRows = !lbRes.error && Array.isArray(lbRes.data) ? lbRes.data : [];
+    const trackA = lbRows.filter((r) => r.track === "A");
+    const trackB = lbRows.filter((r) => r.track === "B");
 
     res.json({
       github: {
@@ -206,7 +204,7 @@ app.get("/api/leaderboard", async (req, res, next) => {
       tracks: {
         A: { top10: trackA.slice(0, 10), total: trackA.length, mine: user ? trackA.find((r) => r.user_id === user.id) ?? null : null },
         B: { top10: trackB.slice(0, 10), total: trackB.length, mine: user ? trackB.find((r) => r.user_id === user.id) ?? null : null },
-        publishedAt: pubRes.data?.[0]?.published_at ?? null,
+        publishedAt: !pubRes.error ? (pubRes.data?.[0]?.published_at ?? null) : null,
       },
       markedRepos: marked.repos,
       includeGSoCOrgs: marked.includeGSoCOrgs,
@@ -219,15 +217,19 @@ app.get("/api/leaderboard", async (req, res, next) => {
 
 app.post("/api/sync-github", async (req, res, next) => {
   try {
-    const user = await requireUser(req);
-    const db = getSupabaseAdmin();
-    if (!db) return res.status(500).json({ error: "SUPABASE_SERVICE_ROLE_KEY is not set in .env" });
+    const { user, token } = await requireUser(req);
+    const adminDb = getSupabaseAdmin();
+    const readDb = adminDb || getSupabaseForToken(token);
 
-    let { data: participant } = await db
-      .from("participants")
-      .select("user_id,github_id,github_login,name,avatar_url")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    let participant = null;
+    if (readDb) {
+      const { data } = await readDb
+        .from("participants")
+        .select("user_id,github_id,github_login,name,avatar_url,unstop_id,email,tracks")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      participant = data;
+    }
 
     if (!participant) {
       const ghId = (user.identities ?? []).find((i) => i.provider === "github");
@@ -245,18 +247,20 @@ app.post("/api/sync-github", async (req, res, next) => {
         avatar_url: gd.avatar_url ?? null,
         email: user.email ? user.email.toLowerCase() : null,
       };
-      const { error: upErr } = await db.from("participants").upsert(newRow, { onConflict: "user_id" });
-      if (upErr) throw upErr;
+      if (adminDb) {
+        const { error: upErr } = await adminDb.from("participants").upsert(newRow, { onConflict: "user_id" });
+        if (upErr) throw upErr;
+      }
       participant = newRow;
     }
 
-    const result = await syncParticipantGitHub(db, participant, {
+    const result = await syncParticipantGitHub(adminDb, participant, {
       providerToken: typeof req.body?.provider_token === "string" ? req.body.provider_token : null,
     });
 
     const [excel, sheet] = await Promise.all([
-      writeExcelToDisk(db).catch((e) => ({ error: e.message })),
-      syncGoogleSheet(db).catch((e) => ({ synced: false, reason: e.message })),
+      writeExcelToDisk(adminDb).catch((e) => ({ error: e.message })),
+      syncGoogleSheet(adminDb).catch((e) => ({ synced: false, reason: e.message })),
     ]);
 
     res.json({ ok: true, stats: result.stats, repos: result.repos, prs: result.prs, excel, sheet });
@@ -306,9 +310,8 @@ app.post("/api/sync-all", async (req, res, next) => {
 
 app.post("/api/sync-sheet", async (req, res, next) => {
   try {
-    await requireStaff(req, ["lead", "organiser"]);
-    const db = getSupabaseAdmin();
-    if (!db) return res.status(500).json({ error: "SUPABASE_SERVICE_ROLE_KEY is not set in .env" });
+    const { token } = await requireStaff(req, ["lead", "organiser"]);
+    const db = getSupabaseAdmin() || getSupabaseForToken(token);
     const [excel, sheet] = await Promise.all([
       writeExcelToDisk(db).catch((e) => ({ error: e.message })),
       syncGoogleSheet(db),
@@ -322,9 +325,8 @@ app.post("/api/sync-sheet", async (req, res, next) => {
 app.all("/api/export-excel", async (req, res, next) => {
   try {
     if (req.method !== "GET" && req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-    await requireStaff(req, ["mentor", "lead", "organiser"]);
-    const db = getSupabaseAdmin();
-    if (!db) return res.status(500).json({ error: "SUPABASE_SERVICE_ROLE_KEY is not set in .env" });
+    const { token } = await requireStaff(req, ["mentor", "lead", "organiser"]);
+    const db = getSupabaseAdmin() || getSupabaseForToken(token);
 
     const buf = await generateExcelBuffer(db);
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

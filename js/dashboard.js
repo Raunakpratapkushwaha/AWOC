@@ -91,13 +91,37 @@ async function loadDisputes() {
     <span>${esc(d.message)}</span>${d.resolution ? `<span class="small">Organisers: ${esc(d.resolution)}</span>` : ''}</li>`).join('');
 }
 
-async function loadGitHubActivity(userId) {
-  const [{ data: rankRow }, { data: repos }, { data: prs }] = await Promise.all([
-    sb.from('github_leaderboard').select('*').eq('user_id', userId).maybeSingle(),
-    sb.from('participant_public_repos').select('*').order('stargazers_count', { ascending: false }).limit(30),
-    sb.from('participant_github_prs').select('*').order('is_merged', { ascending: false }).order('created_at_gh', { ascending: false }).limit(30),
-  ]);
-  $('#ghRank').textContent = rankRow ? `#${rankRow.rank}` : '–';
+async function loadGitHubActivity(userId, syncPayload = null) {
+  let rankRow = null, repos = [], prs = [];
+  if (syncPayload?.stats) {
+    rankRow = syncPayload.stats;
+    repos = syncPayload.repos || [];
+    prs = syncPayload.prs || [];
+    // Fetch live rank from /api/leaderboard if available
+    try {
+      const lbRes = await api('/api/leaderboard');
+      if (!lbRes.unavailable && lbRes.data?.github?.mine) {
+        rankRow = { ...rankRow, rank: lbRes.data.github.mine.rank };
+      }
+    } catch (_) {}
+  } else {
+    try {
+      const lbRes = await api('/api/leaderboard');
+      if (!lbRes.unavailable && lbRes.data?.github?.mine) {
+        rankRow = lbRes.data.github.mine;
+      }
+    } catch (_) {}
+    const [rRes, repoRes, prRes] = await Promise.all([
+      rankRow ? Promise.resolve({ data: rankRow }) : sb.from('github_leaderboard').select('*').eq('user_id', userId).maybeSingle(),
+      sb.from('participant_public_repos').select('*').order('stargazers_count', { ascending: false }).limit(30),
+      sb.from('participant_github_prs').select('*').order('is_merged', { ascending: false }).order('created_at_gh', { ascending: false }).limit(30),
+    ]);
+    if (!rankRow && !rRes.error) rankRow = rRes.data;
+    if (!repoRes.error) repos = repoRes.data || [];
+    if (!prRes.error) prs = prRes.data || [];
+  }
+
+  $('#ghRank').textContent = rankRow?.rank ? `#${rankRow.rank}` : '–';
   $('#ghMatchedCount').textContent = rankRow ? (rankRow.matched_repos_count ?? 0) : '0';
   $('#ghReposCount').textContent = rankRow ? (rankRow.public_repos_count ?? 0) : '0';
   $('#ghRaisedCount').textContent = rankRow ? (rankRow.prs_raised_count ?? 0) : '0';
@@ -124,14 +148,24 @@ async function main() {
   const session = await header();
   if (!configured || !session) { location.replace('/login'); return; }
   let accountRes = null;
-  try { accountRes = await call('link-account', session.provider_token ? { provider_token: session.provider_token } : {}); renderAccount(accountRes); }
-  catch (e) { say($('#topMsg'), esc(e.message), 'err'); $('#hello').textContent = 'We couldn’t load your account.'; return; }
+  let linkFailed = false;
+  try {
+    accountRes = await call('link-account', session.provider_token ? { provider_token: session.provider_token } : {});
+    renderAccount(accountRes);
+  } catch (e) {
+    linkFailed = true;
+    const ghMeta = session.user?.user_metadata || {};
+    const ghLogin = ghMeta.user_name || ghMeta.preferred_username || session.user?.email || 'participant';
+    $('#hello').innerHTML = `Signed in as <b>@${esc(ghLogin)}</b>.`;
+    $('#acGithub').innerHTML = `<a href="https://github.com/${esc(ghLogin)}" target="_blank" rel="noopener">@${esc(ghLogin)}</a>`;
+    say($('#topMsg'), `Account linking note: ${esc(e.message)}`, 'warn');
+  }
 
-  // If Node.js backend is active and stats are missing/stale (> 5 min), sync against marked repo list
+  // Sync against marked repo list on Node.js backend if stats are missing/stale (> 5 min) or link-account failed
   const lastAt = accountRes?.githubStats?.last_synced_at ? Date.parse(accountRes.githubStats.last_synced_at) : 0;
-  if (!lastAt || Date.now() - lastAt > 5 * 60 * 1000) {
+  if (linkFailed || !lastAt || Date.now() - lastAt > 5 * 60 * 1000) {
     api('/api/sync-github', { method: 'POST', body: session.provider_token ? { provider_token: session.provider_token } : {} })
-      .then(r => { if (!r.unavailable) loadGitHubActivity(session.user.id); })
+      .then(r => { if (!r.unavailable && r.data) loadGitHubActivity(session.user.id, r.data); })
       .catch(() => {});
   }
 
@@ -141,7 +175,7 @@ async function main() {
     try {
       const r = await syncMyGitHub(session.provider_token);
       say($('#ghSyncMsg'), `Synced: ${r.stats.matched_repos_count ?? 0} marked repos matched (${r.stats.public_repos_count} public repos), ${r.stats.prs_raised_count} PRs raised, ${r.stats.prs_merged_count} PRs merged.`, 'ok');
-      await loadGitHubActivity(session.user.id);
+      await loadGitHubActivity(session.user.id, r);
     } catch (err) {
       say($('#ghSyncMsg'), esc(err.message), 'err');
     }

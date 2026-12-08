@@ -8,6 +8,7 @@ supabase/.temp
 supabase/.branches
 node_modules/
 exports/*.xlsx
+data/github-activity-cache.json
 venv/
 .venv/
 *service-account*.json

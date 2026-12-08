@@ -10,6 +10,7 @@ import { syncGoogleSheet } from "./lib/sheets.js";
 const args = process.argv.slice(2);
 const userFlag = args.indexOf("--user");
 const singleUser = userFlag >= 0 ? args[userFlag + 1] : null;
+const saveFlag = args.includes("--save");
 
 async function main() {
   const db = getSupabaseAdmin();
@@ -23,14 +24,18 @@ async function main() {
   if (singleUser) {
     const res = await syncParticipantGitHub(
       null,
-      { user_id: "cli-test", github_id: 0, github_login: singleUser },
-      { markedConfig: marked },
+      { user_id: `cli-${singleUser.toLowerCase()}`, github_id: 0, github_login: singleUser },
+      { markedConfig: marked, persistCache: saveFlag },
     );
     console.log("\nResult for @" + singleUser + ":");
     console.log(JSON.stringify(res.stats, null, 2));
     console.log(`Matched marked PRs (${res.markedPrs.length}):`);
     for (const pr of res.markedPrs) {
       console.log(`  - [${pr.state}] ${pr.repo_full_name} #${pr.pr_number}: ${pr.title} (${pr.pr_url})`);
+    }
+    if (saveFlag) {
+      const excel = await writeExcelToDisk(null);
+      console.log("\nSaved to cache & Excel:", excel.path, excel.rows);
     }
     return;
   }

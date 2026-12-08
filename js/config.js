@@ -38,7 +38,7 @@ window.AWOC = {
     registrationCloses: "2027-01-31T23:59:59+05:30",
     codingStarts: "2027-02-01T00:00:00+05:30",
     codingEnds: "2027-02-28T23:59:59+05:30",
-    loginOpens: "2027-01-25T00:00:00+05:30",       // sign-in opens with onboarding
+    loginOpens: "2026-12-08T00:00:00+05:30",       // participant sign-in open
     freeze: "2027-03-01T00:00:00+05:30",           // leaderboard freeze; Track B submissions close
     disputesClose: "2027-03-07T23:59:59+05:30"
   },

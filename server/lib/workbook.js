@@ -1,3 +1,5 @@
+import { loadActivitySnapshot } from "./store.js";
+
 export function formatIst(iso) {
   if (!iso) return "";
   return (
@@ -10,18 +12,7 @@ export function formatIst(iso) {
 }
 
 export async function buildActivitySheets(db) {
-  const [{ data: stats, error: stErr }, { data: parts, error: pErr }, { data: repos, error: rErr }, { data: prs, error: prErr }] =
-    await Promise.all([
-      db.from("participant_github_stats").select("*"),
-      db.from("participants").select("user_id,github_login,unstop_id,email,tracks"),
-      db.from("participant_public_repos").select("*").order("stargazers_count", { ascending: false }),
-      db.from("participant_github_prs").select("*").order("is_merged", { ascending: false }).order("created_at_gh", { ascending: false }),
-    ]);
-
-  if (stErr) throw stErr;
-  if (pErr) throw pErr;
-  if (rErr) throw rErr;
-  if (prErr) throw prErr;
+  const { stats, participants: parts, repos, prs } = await loadActivitySnapshot(db);
 
   const sorted = [...(stats ?? [])].sort((a, b) => {
     return (

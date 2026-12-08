@@ -59,3 +59,13 @@ export function getSupabasePublic() {
   publicClient = createClient(url, key, { auth: { persistSession: false } });
   return publicClient;
 }
+
+export function getSupabaseForToken(token) {
+  const url = getEnv("SUPABASE_URL");
+  const key = getEnv("SUPABASE_ANON_KEY");
+  if (!url || !key || !token) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
