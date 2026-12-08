@@ -237,13 +237,17 @@ app.post("/api/sync-github", async (req, res, next) => {
       if (!githubId || !githubLogin) {
         return res.status(400).json({ error: "Sign in with GitHub and open your dashboard first." });
       }
-      participant = {
+      const newRow = {
         user_id: user.id,
         github_id: githubId,
         github_login: githubLogin,
         name: gd.full_name ?? gd.name ?? null,
         avatar_url: gd.avatar_url ?? null,
+        email: user.email ? user.email.toLowerCase() : null,
       };
+      const { error: upErr } = await db.from("participants").upsert(newRow, { onConflict: "user_id" });
+      if (upErr) throw upErr;
+      participant = newRow;
     }
 
     const result = await syncParticipantGitHub(db, participant, {

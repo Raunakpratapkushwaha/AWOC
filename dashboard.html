@@ -72,12 +72,13 @@
     <div class="row" style="justify-content:space-between">
       <div>
         <h2 style="margin:0">GitHub activity</h2>
-        <p class="small" style="margin:4px 0 0">Tracks your public repositories and public PRs raised &amp; merged between 1 and 28 Feb 2027 (IST). Shown live on the <a href="/leaderboard">leaderboard</a>.</p>
+        <p class="small" style="margin:4px 0 0">Checks your public repositories against the marked repo list and calculates PRs raised &amp; merged. Shown live on the <a href="/leaderboard">leaderboard</a>.</p>
       </div>
       <button class="btn btn-ghost btn-sm" id="refreshGhBtn" type="button">Refresh GitHub stats</button>
     </div>
     <div class="stat-strip">
       <div class="stat-card gold"><span>Live Rank</span><b id="ghRank">–</b></div>
+      <div class="stat-card"><span>Marked Repos Matched</span><b id="ghMatchedCount">–</b></div>
       <div class="stat-card"><span>Public Repos</span><b id="ghReposCount">–</b></div>
       <div class="stat-card"><span>PRs Raised</span><b id="ghRaisedCount">–</b></div>
       <div class="stat-card"><span>PRs Merged</span><b id="ghMergedCount">–</b></div>
@@ -90,7 +91,7 @@
         <ul class="contribs small" id="ghRepoList"><li class="small">Loading…</li></ul>
       </div>
       <div>
-        <h3>Coding-window PRs (1–28 Feb 2027)</h3>
+        <h3>Tracked PRs</h3>
         <ul class="contribs small" id="ghPrList"><li class="small">Loading…</li></ul>
       </div>
     </div>

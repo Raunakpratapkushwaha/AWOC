@@ -9,9 +9,10 @@ The tracking system from the plan: GitHub sign-in, Unstop linking, Track A webho
 | Part | Files |
 | --- | --- |
 | Pages | `login.html`, `dashboard.html`, `leaderboard.html`, `admin.html`, `rules.html`, `orgs.html` with `js/*.js` and `css/app.css` |
-| Database: tables, security rules, scoring, review actions | `supabase/migrations/20261207000000_awoc_tracking.sql`, `20261207000300_github_activity.sql` |
+| Database: tables, security rules, scoring, review actions | `supabase/migrations/20261207000000_awoc_tracking.sql`, `20261207000300_github_activity.sql`, `20261207000400_marked_repos.sql` |
 | Eligible GSoC orgs (253, from Google's official lists) | `supabase/seed/orgs.sql`, `data/orgs.json`, rebuilt by `scripts/build_orgs.py` |
-| Server functions | `supabase/functions/`: `link-account`, `sync-github`, `export-github-excel`, `submit-track-b`, `github-webhook`, `daily-sweep`, `unstop-import`, `publish` |
+| Node.js tracker & API server | `server/index.js`, `server/app.js`, `server/cli-sync.js`, `server/lib/*`, `api/[...slug].js`, `data/tracked-repos.json` |
+| Server functions (Supabase Edge) | `supabase/functions/`: `link-account`, `sync-github`, `export-github-excel`, `submit-track-b`, `github-webhook`, `daily-sweep`, `unstop-import`, `publish` |
 | GitHub App definition | `github-app/manifest.json` |
 
 ## Setup, in order
@@ -75,4 +76,10 @@ The tracking system from the plan: GitHub sign-in, Unstop linking, Track A webho
 - **Submissions close at the freeze** (1 Mar 00:00 IST). Mentors keep reviewing and handling disputes until 7 Mar.
 - **Points always go through a mentor.** The size check only suggests a level. Track A PRs with no linked, labelled issue arrive with 0 suggested points and a flag, so a mentor confirms the 0.
 - **Reopen** (lead or organiser, from a dispute) sends a decided contribution back to the queue, and the decision log records it.
-- **Live GitHub activity, Google Sheet & Excel export.** On sign-in (`link-account`), manual refresh (`sync-github`), and the hourly `daily-sweep`, each participant's public repos and coding-window PRs (1–28 Feb 2027 IST) are synced into Postgres (`participant_github_stats`, `participant_public_repos`, `participant_github_prs`) and ranked live by merged PRs on `/leaderboard` (`github_leaderboard`). To enable the live Google Sheet, create a Google Cloud Service Account with the Google Sheets API enabled, share a Google Sheet as Editor with that service account email, and set `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, and `GOOGLE_PRIVATE_KEY` in `supabase/functions/.env` via `supabase secrets set --env-file supabase/functions/.env`. Staff can also download a 3-sheet `.xlsx` workbook anytime from `/admin` (`export-github-excel`).
+- **Live GitHub activity, Google Sheet & Excel export (Node.js + Supabase).**
+  - Copy `.env.example` to `.env` (never commit `.env`), fill in `SUPABASE_SERVICE_ROLE_KEY`, `GITHUB_TOKEN`, and optionally `GOOGLE_SHEET_ID` + Google Service Account credentials.
+  - Configure the marked repository list in `data/tracked-repos.json` (or from `/admin` → **GitHub & Sheets** → **Marked repo list**).
+  - Run `npm start` (`node server/index.js`) to serve the site and `/api/*` endpoints (`/api/leaderboard`, `/api/sync-github`, `/api/sync-all`, `/api/repos`, `/api/export-excel`, `/api/sync-sheet`), or deploy directly to Vercel (`api/[...slug].js`).
+  - Run `npm run sync` to sync all participants from the CLI, or `npm run sync -- --user <github_username>` to dry-run a single user against the marked repo list.
+  - By default `PR_WINDOW_ENABLED=true` limits PRs to `1–28 Feb 2027` (IST); set `PR_WINDOW_ENABLED=false` in `.env` for all-time live testing before February.
+  - Each sync writes `exports/awoc-github-leaderboard.xlsx`, updates the live Google Sheet (when configured), and updates `/leaderboard` (Top 10 + pinned personal rank).

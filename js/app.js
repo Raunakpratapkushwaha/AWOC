@@ -29,6 +29,36 @@ export async function call(name, body = {}) {
   return data;
 }
 
+// call the Node.js /api/* backend with the user's Supabase token; returns { unavailable: true } if static-only
+export async function api(path, opts = {}) {
+  const headers = { ...(opts.headers || {}) };
+  if (opts.body && typeof opts.body === 'object' && !(opts.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (sb) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+  }
+  let res;
+  try {
+    res = await fetch(path, {
+      ...opts,
+      headers,
+      body: headers['Content-Type'] === 'application/json' ? JSON.stringify(opts.body) : opts.body,
+    });
+  } catch (_) {
+    return { unavailable: true };
+  }
+  if (res.status === 404) return { unavailable: true };
+  if (!res.ok) {
+    let msg = `Request failed (${res.status})`;
+    try { const j = await res.json(); msg = j.error || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  if (opts.raw) return { data: res };
+  return { data: await res.json() };
+}
+
 export const loginOpen = () => Date.now() >= T('loginOpens') || new URLSearchParams(location.search).has('early') || localStorage.getItem('awoc-early') === '1';
 
 // header: highlight this page, show Sign in / Sign out

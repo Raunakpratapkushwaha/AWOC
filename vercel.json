@@ -1,6 +1,7 @@
 {
   "cleanUrls": true,
   "headers": [
+    { "source": "/api/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
     { "source": "/(dashboard|admin|login)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
     { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
   ]

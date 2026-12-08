@@ -1,6 +1,6 @@
 // /admin: review queue, publish, Unstop import, blocked links, disputes and the decision log.
 // The database enforces every rule (roles, reasons, two mentors for L3); this page only presents it.
-import { sb, configured, $, $$, esc, ist, short, say, call, header, C } from './app.js';
+import { sb, configured, $, $$, esc, ist, short, say, call, api, header, C } from './app.js';
 
 const POINTS_B = [[5, 10, 18], [8, 15, 25], [12, 22, 35]];
 const OUTCOME = { approve: 'Approved', approve_hand_applied: 'Approved (hand-applied)', reject: 'Rejected', bad_faith: 'Bad faith', reopen: 'Reopened' };
@@ -159,36 +159,134 @@ async function loadLog() {
 }
 
 /* ---------- GitHub activity, Excel & Google Sheet ---------- */
+function renderMarkedReposList(repos = [], includeGSoC = false) {
+  $('#toggleGsoc').checked = !!includeGSoC;
+  $('#toggleGsoc').disabled = !lead;
+  $('#addRepoBtn').disabled = !lead;
+  $('#markedRepoList').innerHTML = repos.length
+    ? repos.map(r => `<li class="row" style="justify-content:space-between">
+        <a href="https://github.com/${esc(r)}" target="_blank" rel="noopener" class="mono">${esc(r)}</a>
+        <button class="btn btn-ghost btn-sm js-rm-repo" data-repo="${esc(r)}" type="button" ${lead ? '' : 'disabled'}>Remove</button>
+      </li>`).join('')
+    : '<li class="small">No marked repos configured yet. Add one above.</li>';
+
+  $$('.js-rm-repo').forEach(btn => btn.addEventListener('click', async () => {
+    const repo = btn.dataset.repo;
+    btn.disabled = true;
+    try {
+      const res = await api(`/api/repos?repo=${encodeURIComponent(repo)}`, { method: 'DELETE' });
+      if (!res.unavailable) {
+        renderMarkedReposList(res.data.repos, res.data.includeGSoCOrgs);
+        say($('#repoAdminOut'), `Removed ${esc(repo)}.`, 'ok');
+      } else {
+        const { error } = await sb.from('marked_repos').update({ active: false }).eq('full_name', repo);
+        if (error) throw error;
+        await loadMarkedReposAdmin();
+        say($('#repoAdminOut'), `Removed ${esc(repo)}.`, 'ok');
+      }
+    } catch (e) {
+      say($('#repoAdminOut'), esc(e.message), 'err');
+      btn.disabled = false;
+    }
+  }));
+}
+
+async function loadMarkedReposAdmin() {
+  try {
+    const res = await api('/api/repos');
+    if (!res.unavailable && res.data) {
+      renderMarkedReposList(res.data.repos, res.data.includeGSoCOrgs);
+      return;
+    }
+  } catch (_) {}
+  const [{ data: marked }, { data: tracked }, localCfg] = await Promise.all([
+    sb.from('marked_repos').select('full_name').eq('active', true),
+    sb.from('tracked_repos').select('full_name').eq('active', true),
+    fetch('/data/tracked-repos.json').then(r => r.ok ? r.json() : null).catch(() => null),
+  ]);
+  const set = new Set([
+    ...(localCfg?.repos || []),
+    ...(marked || []).map(x => x.full_name),
+    ...(tracked || []).map(x => x.full_name),
+  ]);
+  renderMarkedReposList([...set].sort(), !!localCfg?.includeGSoCOrgs);
+}
+
+$('#addRepoForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const repo = $('#newRepoInput').value.trim();
+  if (!repo) return;
+  $('#addRepoBtn').disabled = true;
+  try {
+    const res = await api('/api/repos', { method: 'POST', body: { repo } });
+    if (!res.unavailable) {
+      renderMarkedReposList(res.data.repos, res.data.includeGSoCOrgs);
+    } else {
+      const clean = repo.replace(/^https?:\/\/(?:www\.)?github\.com\//i, '').replace(/\.git$/i, '').split('/').slice(0, 2).join('/').toLowerCase();
+      const { error } = await sb.from('marked_repos').upsert({ full_name: clean, active: true, added_by: me.user_id });
+      if (error) throw error;
+      await loadMarkedReposAdmin();
+    }
+    $('#newRepoInput').value = '';
+    say($('#repoAdminOut'), 'Repo added to the marked list.', 'ok');
+  } catch (err) {
+    say($('#repoAdminOut'), esc(err.message), 'err');
+  }
+  $('#addRepoBtn').disabled = !lead;
+});
+
+$('#toggleGsoc').addEventListener('change', async e => {
+  try {
+    const res = await api('/api/repos', { method: 'POST', body: { includeGSoCOrgs: e.target.checked } });
+    if (res.unavailable) {
+      say($('#repoAdminOut'), 'Start the Node.js server (or edit data/tracked-repos.json) to persist the GSoC org toggle.', 'warn');
+      return;
+    }
+    renderMarkedReposList(res.data.repos, res.data.includeGSoCOrgs);
+    say($('#repoAdminOut'), `GSoC orgs matching ${e.target.checked ? 'enabled' : 'disabled'}.`, 'ok');
+  } catch (err) {
+    say($('#repoAdminOut'), esc(err.message), 'err');
+  }
+});
+
 async function loadGitHubAdmin() {
-  const { data } = await sb.from('github_leaderboard').select('public_repos_count,prs_raised_count,prs_merged_count');
+  const { data } = await sb.from('participant_github_stats').select('*');
   const rows = data || [];
   const repos = rows.reduce((a, r) => a + (r.public_repos_count || 0), 0);
+  const matched = rows.reduce((a, r) => a + (r.matched_repos_count || 0), 0);
   const raised = rows.reduce((a, r) => a + (r.prs_raised_count || 0), 0);
   const merged = rows.reduce((a, r) => a + (r.prs_merged_count || 0), 0);
-  $('#ghSummary').textContent = `${rows.length} synced participants · ${repos} public repos · ${raised} PRs raised · ${merged} PRs merged (1–28 Feb 2027).`;
+  $('#ghSummary').textContent = `${rows.length} synced participants · ${matched} marked repos matched (${repos} public repos) · ${raised} PRs raised · ${merged} PRs merged.`;
   $('#sheetSyncBtn').disabled = !lead;
   $('#syncAllGhBtn').disabled = !lead;
   if (C.googleSheetUrl && C.googleSheetUrl !== '#') {
     $('#openSheetLink').href = C.googleSheetUrl;
     $('#openSheetLink').classList.remove('hide');
   }
+  loadMarkedReposAdmin();
 }
 
 $('#xlsxBtn').addEventListener('click', async () => {
   const b = $('#xlsxBtn'); b.disabled = true;
   say($('#ghAdminOut'), 'Building Excel (.xlsx) workbook…');
   try {
-    const { data: { session } } = await sb.auth.getSession();
-    const res = await fetch(`${C.supabaseUrl}/functions/v1/export-github-excel`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${session.access_token}`, apikey: C.supabaseAnonKey },
-    });
-    if (!res.ok) {
-      let msg = `Export failed (${res.status})`;
-      try { const j = await res.json(); msg = j.error || msg; } catch (_) {}
-      throw new Error(msg);
+    let resObj = await api('/api/export-excel', { method: 'GET', raw: true });
+    let blob;
+    if (!resObj.unavailable) {
+      blob = await resObj.data.blob();
+    } else {
+      const { data: { session } } = await sb.auth.getSession();
+      const res = await fetch(`${C.supabaseUrl}/functions/v1/export-github-excel`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}`, apikey: C.supabaseAnonKey },
+      });
+      if (!res.ok) {
+        let msg = `Export failed (${res.status})`;
+        try { const j = await res.json(); msg = j.error || msg; } catch (_) {}
+        throw new Error(msg);
+      }
+      blob = await res.blob();
     }
-    const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = 'awoc-2027-github-activity.xlsx';
@@ -205,7 +303,8 @@ $('#sheetSyncBtn').addEventListener('click', async () => {
   const b = $('#sheetSyncBtn'); b.disabled = true;
   say($('#ghAdminOut'), 'Syncing live Google Sheet…');
   try {
-    const r = await call('sync-github', { sheet_only: true });
+    const res = await api('/api/sync-sheet', { method: 'POST' });
+    const r = res.unavailable ? await call('sync-github', { sheet_only: true }) : res.data;
     say($('#ghAdminOut'), r.sheet?.synced
       ? `Google Sheet updated (Leaderboard: ${r.sheet.rows?.Leaderboard ?? 0}, Repos: ${r.sheet.rows?.['Public Repos'] ?? 0}, PRs: ${r.sheet.rows?.['Pull Requests'] ?? 0}).`
       : esc(r.sheet?.reason || 'Google Sheet sync skipped.'), r.sheet?.synced ? 'ok' : 'warn');
@@ -216,11 +315,12 @@ $('#sheetSyncBtn').addEventListener('click', async () => {
 });
 
 $('#syncAllGhBtn').addEventListener('click', async () => {
-  if (!confirm('Re-sync GitHub repos and PRs for all participants and update the live Google Sheet?')) return;
+  if (!confirm('Re-sync GitHub repos and PRs for all participants against the marked repo list and update Excel + Google Sheet?')) return;
   const b = $('#syncAllGhBtn'); b.disabled = true;
   say($('#ghAdminOut'), 'Syncing all participants from GitHub… this may take a minute.');
   try {
-    const r = await call('sync-github', { all: true });
+    const res = await api('/api/sync-all', { method: 'POST' });
+    const r = res.unavailable ? await call('sync-github', { all: true }) : res.data;
     say($('#ghAdminOut'), `Synced ${r.syncedCount} participants. Google Sheet: ${r.sheet?.synced ? 'updated' : esc(r.sheet?.reason || 'skipped')}.`, 'ok');
     loadGitHubAdmin();
   } catch (e) {

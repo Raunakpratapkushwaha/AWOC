@@ -89,7 +89,7 @@
 
     <section class="box hide" data-panel="github">
       <h2>GitHub activity, Excel &amp; Google Sheet</h2>
-      <p class="small">Tracks every signed-in participant’s public repositories and coding-window PRs (1–28 Feb 2027 IST), keeps the live Google Sheet updated, and exports a 3-sheet Excel workbook.</p>
+      <p class="small">Checks every signed-in participant’s repositories against the marked repo list, calculates PRs raised &amp; merged, updates the live Google Sheet, and exports a 3-sheet Excel workbook.</p>
       <p class="small" id="ghSummary">Loading…</p>
       <div class="row" style="margin-top:12px">
         <button class="btn btn-sm" id="xlsxBtn" type="button">Download Excel (.xlsx)</button>
@@ -98,6 +98,16 @@
         <a class="btn btn-ghost btn-sm hide" id="openSheetLink" href="#" target="_blank" rel="noopener">Open live Google Sheet</a>
       </div>
       <div class="note" id="ghAdminOut"></div>
+
+      <h3 style="margin-top:26px">Marked repo list</h3>
+      <p class="small">Only PRs raised and merged in these repositories (and participants’ matched forks) count toward the live GitHub PR leaderboard.</p>
+      <form id="addRepoForm" class="row" style="margin:10px 0">
+        <input class="input" id="newRepoInput" placeholder="owner/repo or https://github.com/owner/repo" required>
+        <button class="btn btn-sm" type="submit" id="addRepoBtn">Add repo</button>
+      </form>
+      <label class="check" style="margin-bottom:10px"><input type="checkbox" id="toggleGsoc"> Also count eligible GSoC orgs (from /orgs)</label>
+      <ul class="contribs small" id="markedRepoList"><li class="small">Loading marked repos…</li></ul>
+      <div class="note" id="repoAdminOut"></div>
     </section>
   </div>
 </main>

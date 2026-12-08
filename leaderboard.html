@@ -31,7 +31,7 @@
 
 <main class="wrap">
   <h1 class="page-title">Leaderboard</h1>
-  <p class="lede">Top 10 participants and your own live rank. GitHub activity is ranked strictly by merged public PRs during 1–28 Feb 2027 (IST) and updates live on sync; Track A &amp; B points update after mentor review passes.</p>
+  <p class="lede">Top 10 participants and your own live rank. GitHub activity checks each participant’s repositories against the marked repo list, calculates PRs raised and merged, and ranks live on sync.</p>
   <div class="tabs" role="tablist" aria-label="Leaderboard view">
     <button role="tab" aria-selected="true" data-t="G">Live GitHub PRs</button>
     <button role="tab" aria-selected="false" data-t="A">Track A · Sponsor &amp; Campus</button>
@@ -52,9 +52,10 @@
       <h2 style="margin:0" id="boardTitle">Top 10 · Live GitHub PRs</h2>
       <p class="small" id="when" style="margin:0"></p>
     </div>
+    <p class="small" id="markedInfo" style="margin-top:8px"></p>
     <div class="scroll" style="margin-top:14px"><table class="table">
-      <thead id="thead"><tr><th scope="col">Rank</th><th scope="col">Participant</th><th scope="col" class="num">Public Repos</th><th scope="col" class="num">PRs Raised</th><th scope="col" class="num">PRs Merged</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="5" class="small">Loading…</td></tr></tbody>
+      <thead id="thead"><tr><th scope="col">Rank</th><th scope="col">Participant</th><th scope="col" class="num">Marked Repos</th><th scope="col" class="num">Public Repos</th><th scope="col" class="num">PRs Raised</th><th scope="col" class="num">PRs Merged</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="small">Loading…</td></tr></tbody>
     </table></div>
   </section>
 </main>
