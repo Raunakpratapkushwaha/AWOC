@@ -17,7 +17,11 @@
   $$('.js-discord').forEach(a => { a.href = C.discordUrl; });
   const sponsorHref = 'mailto:' + C.sponsorEmail + '?subject=' + encodeURIComponent('Sponsoring ABES Winter of Code 2027');
   $$('.js-sponsor, #sponsorBtn').forEach(a => { a.href = sponsorHref; });
-  $$('[data-social]').forEach(a => { a.href = C.social[a.dataset.social] || '#'; if (a.href.startsWith('http')) { a.target = '_blank'; a.rel = 'noopener'; } });
+  $$('[data-social]').forEach(a => {
+    const url = C.social[a.dataset.social];
+    if (!url || url === '#') { if (a.closest('li')) a.closest('li').hidden = true; return; }
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';
+  });
 
   /* =================================================================
      SCROLL → SCENE
